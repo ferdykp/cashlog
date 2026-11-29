@@ -45,6 +45,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/integrations/whatsapp', [WhatsAppIntegrationController::class, 'status']);
     Route::get('/integrations/email', [EmailIntegrationController::class, 'status']);
     Route::get('/integrations/email/imports', [EmailIntegrationController::class, 'imports']);
+    Route::post('/integrations/email/{connection}/sync', [EmailIntegrationController::class, 'syncNow'])->middleware('throttle:3,1');
     Route::put('/integrations/email/{connection}/mappings', [EmailIntegrationController::class, 'saveMapping']);
     Route::put('/integrations/email/mappings/{mapping}', [EmailIntegrationController::class, 'updateMapping']);
     Route::delete('/integrations/email/mappings/{mapping}', [EmailIntegrationController::class, 'deleteMapping']);

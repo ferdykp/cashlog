@@ -261,6 +261,26 @@ async function updateAiPreference(connection) {
     }
 }
 
+async function syncConnection(connection) {
+    const actionId = `sync-${connection.id}`;
+    busyId.value = actionId;
+    try {
+        const response = await api.post(
+            `/api/integrations/email/${connection.id}/sync`,
+        );
+        notify.notify({
+            message:
+                response.data?.message ||
+                "Permintaan sinkronisasi dikirim. Email baru akan muncul setelah diproses.",
+            type: "success",
+        });
+    } catch (err) {
+        notify.notify({ message: messageFromError(err), type: "error" });
+    } finally {
+        busyId.value = null;
+    }
+}
+
 async function confirmImport(item) {
     const draft = draftFor(item);
     if (
@@ -566,7 +586,29 @@ onUnmounted(() => {
                             </p>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2 self-end sm:self-auto">
+                    <div
+                        class="flex flex-wrap items-center gap-2 self-end sm:self-auto"
+                    >
+                        <button
+                            type="button"
+                            @click="syncConnection(connection)"
+                            :disabled="
+                                busyId === `sync-${connection.id}` ||
+                                connection.status === 'reauthorize'
+                            "
+                            class="min-h-10 px-3 rounded-lg border border-line-200 text-ink-600 hover:bg-paper-50 text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                            <Loader2
+                                v-if="busyId === `sync-${connection.id}`"
+                                class="w-4 h-4 animate-spin"
+                            />
+                            <RefreshCw v-else class="w-4 h-4" />
+                            {{
+                                busyId === `sync-${connection.id}`
+                                    ? "Mengirim..."
+                                    : "Sinkronkan sekarang"
+                            }}
+                        </button>
                         <button
                             v-if="status.ai_available"
                             type="button"
@@ -630,7 +672,9 @@ onUnmounted(() => {
                             }}
                             → {{ mapping.account_name || "Akun dihapus" }}
                         </p>
-                        <div class="flex items-center gap-2 self-end sm:self-auto">
+                        <div
+                            class="flex items-center gap-2 self-end sm:self-auto"
+                        >
                             <button
                                 type="button"
                                 @click="editMapping(connection, mapping)"
@@ -762,7 +806,11 @@ onUnmounted(() => {
                             v-if="busyId === 'mapping'"
                             class="w-4 h-4 animate-spin"
                         /><Check v-else class="w-4 h-4" />
-                        {{ editingMappingId ? "Simpan perubahan" : "Simpan pemetaan" }}
+                        {{
+                            editingMappingId
+                                ? "Simpan perubahan"
+                                : "Simpan pemetaan"
+                        }}
                     </button>
                     <button
                         v-if="editingMappingId"
@@ -1079,8 +1127,8 @@ onUnmounted(() => {
                 berkala setiap 5 menit tetap menjadi cadangan.
             </p>
             <p v-else>
-                Push Gmail belum aktif. Saat ini sinkronisasi berjalan setiap
-                5 menit; aktifkan Cloud Pub/Sub agar email baru memicu proses
+                Push Gmail belum aktif. Saat ini sinkronisasi berjalan setiap 5
+                menit; aktifkan Cloud Pub/Sub agar email baru memicu proses
                 otomatis. Antrean di halaman ini diperbarui setiap 15 detik.
             </p>
         </section>

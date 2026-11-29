@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\SyncGmailConnectionJob;
 use App\Models\Account;
 use App\Models\EmailAccountMapping;
 use App\Models\EmailConnection;
@@ -13,6 +14,25 @@ use Illuminate\Validation\Rule;
 
 class EmailIntegrationController extends Controller
 {
+    public function syncNow(Request $request, EmailConnection $connection): JsonResponse
+    {
+        abort_unless($connection->user_id === $request->user()->id, 404);
+
+        if (! config('services.gmail.enabled')) {
+            return response()->json(['message' => 'Integrasi Gmail belum tersedia.'], 503);
+        }
+
+        if ($connection->status === 'reauthorize') {
+            return response()->json(['message' => 'Hubungkan ulang Gmail sebelum menyinkronkan.'], 409);
+        }
+
+        SyncGmailConnectionJob::dispatch($connection->id);
+
+        return response()->json([
+            'message' => 'Permintaan sinkronisasi dikirim. Email baru akan muncul setelah diproses.',
+        ], 202);
+    }
+
     public function status(Request $request): JsonResponse
     {
         $connections = EmailConnection::where('user_id', $request->user()->id)->with('mappings.account')->orderBy('id')->get();
