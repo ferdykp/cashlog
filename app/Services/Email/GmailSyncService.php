@@ -214,7 +214,9 @@ class GmailSyncService
         }
 
         $counterpartyBank = $ai && $aiConfidence >= 0.75 ? ($ai['counterparty_bank_code'] ?? null) : null;
-        $counterpartyLastFour = $ai && $aiConfidence >= 0.75 ? ($ai['counterparty_last_four'] ?? null) : null;
+        $counterpartyLastFour = $ai && $aiConfidence >= 0.75
+            ? ($parsed['counterparty_last_four'] ?? $ai['counterparty_last_four'] ?? null)
+            : $parsed['counterparty_last_four'];
         $relatedAccount = null;
         if ($counterpartyBank && $counterpartyBank !== 'unknown' && $counterpartyLastFour) {
             $relatedAccount = EmailAccountMapping::where('email_connection_id', $connection->id)
@@ -337,7 +339,9 @@ class GmailSyncService
         $mapping = $lastFour ? $mappings->first(fn ($item) => $item->last_four === $lastFour) : null;
         $mapping ??= $mappings->count() === 1 ? $mappings->first() : null;
         $counterpartyBank = $confidence >= 0.75 ? ($ai['counterparty_bank_code'] ?? null) : null;
-        $counterpartyLastFour = $confidence >= 0.75 ? ($ai['counterparty_last_four'] ?? null) : null;
+        $counterpartyLastFour = $confidence >= 0.75
+            ? ($parsed['counterparty_last_four'] ?? $ai['counterparty_last_four'] ?? null)
+            : $parsed['counterparty_last_four'];
         $related = $counterpartyBank && $counterpartyBank !== 'unknown' && $counterpartyLastFour
             ? EmailAccountMapping::where('email_connection_id', $connection->id)->where('bank_code', $counterpartyBank)->where('last_four', $counterpartyLastFour)->first()?->account
             : null;

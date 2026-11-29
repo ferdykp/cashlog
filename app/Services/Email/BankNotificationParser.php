@@ -59,6 +59,7 @@ class BankNotificationParser
                 default => 'unknown',
             },
             'method' => $this->method($text),
+            'counterparty_last_four' => $this->counterpartyLastFour($text),
             'transaction_date' => $internalDate->toDateString(),
             'note' => 'Notifikasi transaksi '.match ($bankCode) {
                 'blu' => 'blu',
@@ -126,6 +127,19 @@ class BankNotificationParser
             preg_match('/tarik tunai|penarikan tunai/i', $text) === 1 => 'cash_withdrawal',
             default => 'unknown',
         };
+    }
+
+    private function counterpartyLastFour(string $text): ?string
+    {
+        if (! preg_match('/(?:rekening\s*(?:tujuan|penerima)|(?:nomor|no\.?|account\s*(?:number|no\.?)?)\s*(?:rekening|rek)|(?:rekening|rek)\s*(?:nomor|no\.?))[^\d]{0,30}((?:\d[\s-]?){7,19}\d)/iu', $text, $match)) {
+            return null;
+        }
+
+        $digits = preg_replace('/\D/', '', $match[1]);
+
+        return strlen($digits) >= 8 && strlen($digits) <= 20
+            ? substr($digits, -4)
+            : null;
     }
 
     private function body(array $part): string
