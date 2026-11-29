@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import MoneyInput from "@/components/MoneyInput.vue";
 import {
@@ -42,6 +42,8 @@ const mappingForm = reactive({
     last_four: "",
 });
 const editingMappingId = ref(null);
+let inboxRefreshTimer = null;
+let inboxRefreshInFlight = false;
 
 const bankOptions = [
     { value: "bca", label: "BCA" },
@@ -354,8 +356,26 @@ function refresh() {
     load();
 }
 
+async function refreshInbox() {
+    if (inboxRefreshInFlight || document.visibilityState !== "visible") return;
+    inboxRefreshInFlight = true;
+    try {
+        const [statusResponse, importResponse] = await Promise.all([
+            api.get("/api/integrations/email"),
+            api.get("/api/integrations/email/imports"),
+        ]);
+        status.value = statusResponse.data?.data || status.value;
+        imports.value = importResponse.data?.data || imports.value;
+    } catch {
+        // Keep the last successful view; the manual refresh can show errors.
+    } finally {
+        inboxRefreshInFlight = false;
+    }
+}
+
 onMounted(async () => {
     await load();
+    inboxRefreshTimer = window.setInterval(refreshInbox, 15000);
     if (route.query.email === "connected")
         notify.notify({
             message: "Gmail berhasil dihubungkan.",
@@ -372,6 +392,10 @@ onMounted(async () => {
             type: "error",
         });
     }
+});
+
+onUnmounted(() => {
+    if (inboxRefreshTimer) window.clearInterval(inboxRefreshTimer);
 });
 </script>
 
@@ -1050,13 +1074,14 @@ onMounted(async () => {
         >
             <Clock3 class="w-4 h-4 shrink-0 mt-0.5" />
             <p v-if="status.push_enabled">
-                Gmail mengirim pemicu sinkronisasi saat ada email baru.
-                Pemeriksaan berkala tetap menjadi cadangan; pemberitahuan dapat
-                terlambat.
+                Push Gmail aktif. Email baru memicu sinkronisasi otomatis dan
+                antrean diperbarui di halaman ini setiap 15 detik. Sinkronisasi
+                berkala setiap 5 menit tetap menjadi cadangan.
             </p>
             <p v-else>
-                Sinkronisasi berjalan setiap 5 menit, jadi pembaruan tidak
-                seketika. Push Gmail opsional dan perlu Cloud Pub/Sub.
+                Push Gmail belum aktif. Saat ini sinkronisasi berjalan setiap
+                5 menit; aktifkan Cloud Pub/Sub agar email baru memicu proses
+                otomatis. Antrean di halaman ini diperbarui setiap 15 detik.
             </p>
         </section>
     </div>

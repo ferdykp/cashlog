@@ -16,12 +16,17 @@ class EmailIntegrationController extends Controller
     public function status(Request $request): JsonResponse
     {
         $connections = EmailConnection::where('user_id', $request->user()->id)->with('mappings.account')->orderBy('id')->get();
+        $connected = $connections->where('status', 'connected');
+        $pushEnabled = (bool) config('services.gmail.enabled')
+            && (bool) config('services.gmail.pubsub_topic')
+            && $connected->isNotEmpty()
+            && $connected->every(fn (EmailConnection $connection) => $connection->watch_expires_at?->isFuture() ?? false);
         $pending = EmailTransactionImport::where('user_id', $request->user()->id)->where('status', 'needs_review')->count();
 
         return response()->json(['data' => [
             'provider' => 'gmail',
             'configured' => (bool) (config('services.gmail.enabled') && config('services.gmail.client_id') && config('services.gmail.client_secret')),
-            'push_enabled' => (bool) (config('services.gmail.enabled') && config('services.gmail.pubsub_topic')),
+            'push_enabled' => $pushEnabled,
             'ai_available' => (bool) (config('services.devflow_ai.enabled') && config('services.devflow_ai.key')),
             'pending_count' => $pending,
             'connections' => $connections->map(fn (EmailConnection $connection) => [
