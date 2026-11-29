@@ -543,7 +543,6 @@ async function fetchCashFlowData() {
                             :style="{ '--wallet-accent': wallet.color || 'var(--accent)', '--wallet-depth': Math.min(wallet.depth, 3), '--deck-offset': `${Math.min(wallet.depth, 3) * 8}px`, '--deck-offset-x': `${Math.min(wallet.depth, 3) * 12}px`, '--deck-zoffset': `${Math.min(wallet.depth, 3) * -3}px`, '--deck-scale': String(1 - Math.min(wallet.depth, 3) * 0.018), '--deck-z': String(4 - Math.min(wallet.depth, 3)), '--deck-drag-x': `${walletDragOffset * (wallet.depth === 0 ? 1 : 0.16)}px` }"
                             :aria-hidden="wallet.depth !== 0"
                         >
-                            <span class="home-wallet-card-edge" :style="{ backgroundColor: wallet.color || 'var(--accent)' }"></span>
                             <div class="home-wallet-card-top">
                                 <span class="home-wallet-emblem" :style="{ color: wallet.color || 'var(--accent)' }">
                                     <component :is="getWalletIcon(wallet.type)" aria-hidden="true" />

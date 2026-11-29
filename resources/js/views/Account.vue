@@ -222,12 +222,6 @@ async function handleDelete() {
                     class="wallet-card bg-paper-0 border border-line-200 rounded-3xl pt-7 pb-6 px-6 shadow-soft transition-all duration-300 relative flex flex-col justify-between h-44 group"
                     :style="{ '--wallet-accent': acc.color || '#08796D' }"
                 >
-                    <!-- Aksen Warna Menyatu dengan Lengkungan Kartu Atas -->
-                    <div
-                        class="wallet-card-edge absolute top-0 left-0 right-0 h-2 transition-colors duration-300"
-                        :style="{ backgroundColor: acc.color || '#08796D' }"
-                    ></div>
-
                     <!-- Header Kartu -->
                     <div
                         class="wallet-card-content flex items-start justify-between"

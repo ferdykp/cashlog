@@ -1184,3 +1184,8 @@ body {
     :root.dark .home-wallet-deck,
     :root:not(.dark) .home-wallet-deck { height: 330px; }
 }
+
+/* Keep every payment card free of inset outlines and decorative top strips. */
+.wallet-card::after { display: none !important; }
+.wallet-card-edge,
+.home-wallet-card-edge { display: none !important; }
