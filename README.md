@@ -141,6 +141,10 @@ Integrasi memerlukan Evolution API dan konfigurasi `EVOLUTION_API_URL`, `EVOLUTI
 
 Panduan lengkap: [docs/whatsapp.md](docs/whatsapp.md).
 
+### Gmail
+
+Impor Gmail tetap masuk ke tinjauan. Atur `GMAIL_BANK_SENDERS` untuk domain bank yang telah diverifikasi. Saran Gemini memakai `DEVFLOW_AI_ENABLED=true` dan `DEVFLOW_AI_API_KEY`; pengguna juga perlu mengaktifkannya per koneksi Gmail. AI membantu membaca notifikasi yang ambigu atau transfer, sementara saldo berubah setelah pengguna mengonfirmasi. Ledger mengirim potongan teks yang disamarkan dan tidak menyimpan isi Gmail mentah.
+
 ## Pemeriksaan
 
 Jalankan pemeriksaan backend, frontend, dan build produksi dengan:

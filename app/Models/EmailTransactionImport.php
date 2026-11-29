@@ -9,7 +9,9 @@ class EmailTransactionImport extends Model
 {
     protected $fillable = [
         'user_id', 'email_connection_id', 'gmail_message_id', 'bank_code', 'bank_name',
-        'amount', 'type', 'transaction_date', 'note',
+        'amount', 'type', 'transaction_date', 'note', 'account_id', 'related_account_id',
+        'direction', 'method', 'counterparty_bank_code', 'counterparty_name', 'counterparty_last_four',
+        'ai_confidence', 'ai_reason',
         'status', 'transaction_id', 'review_reason',
     ];
 
@@ -26,5 +28,15 @@ class EmailTransactionImport extends Model
     public function transaction(): BelongsTo
     {
         return $this->belongsTo(Transaction::class);
+    }
+
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
+    }
+
+    public function relatedAccount(): BelongsTo
+    {
+        return $this->belongsTo(Account::class, 'related_account_id');
     }
 }

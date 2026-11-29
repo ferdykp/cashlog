@@ -20,6 +20,7 @@ class GmailSyncService
     public function __construct(
         private readonly GmailApiClient $gmail,
         private readonly BankNotificationParser $parser,
+        private readonly GmailTransactionAiParser $aiParser,
         private readonly TransactionService $transactions,
     ) {}
 
@@ -172,14 +173,79 @@ class GmailSyncService
             return;
         }
 
-        $mapping = EmailAccountMapping::where('email_connection_id', $connection->id)
-            ->where('bank_code', $bankCode)->first();
+        // Gemini sees only sanitized transaction text. Its result is an untrusted
+        // suggestion and can never post a transaction or establish account ownership.
+        $needsAi = $connection->ai_enabled && (! $parsed['amount']
+            || ! $parsed['type']
+            || $parsed['method'] === 'transfer'
+            || $parsed['method'] === 'unknown');
+        $ai = $needsAi ? $this->aiParser->parse($this->parser->extractText($message)) : null;
+        $aiConfidence = (float) ($ai['confidence'] ?? 0);
+        $direction = $parsed['direction'];
+        $method = $parsed['method'];
+        if ($ai && $aiConfidence >= 0.75) {
+            if ($direction === 'unknown' || $direction === ($ai['direction'] ?? 'unknown')) {
+                $direction = $ai['direction'] ?? $direction;
+            } elseif (($ai['direction'] ?? 'unknown') !== 'unknown') {
+                $direction = 'unknown';
+            }
+            if ($method === 'unknown' && ! empty($ai['method'])) {
+                $method = $ai['method'];
+            }
+        }
+
+        $amount = $parsed['amount'];
+        if ($ai && $aiConfidence >= 0.85 && ! empty($ai['amount'])) {
+            $amount = number_format((float) $ai['amount'], 2, '.', '');
+        }
+        $transactionDate = $parsed['transaction_date'];
+        if ($ai && $aiConfidence >= 0.9 && ! empty($ai['date'])) {
+            $transactionDate = $ai['date'];
+        }
+
+        $sourceLastFour = $ai && $aiConfidence >= 0.75 ? ($ai['primary_account_last_four'] ?? null) : null;
+        $sourceMappings = EmailAccountMapping::where('email_connection_id', $connection->id)
+            ->where('bank_code', $bankCode)->with('account')->get();
+        $mapping = $sourceLastFour
+            ? $sourceMappings->first(fn (EmailAccountMapping $item) => $item->last_four === $sourceLastFour)
+            : null;
+        if (! $mapping && $sourceMappings->count() === 1) {
+            $mapping = $sourceMappings->first();
+        }
+
+        $counterpartyBank = $ai && $aiConfidence >= 0.75 ? ($ai['counterparty_bank_code'] ?? null) : null;
+        $counterpartyLastFour = $ai && $aiConfidence >= 0.75 ? ($ai['counterparty_last_four'] ?? null) : null;
+        $relatedAccount = null;
+        if ($counterpartyBank && $counterpartyBank !== 'unknown' && $counterpartyLastFour) {
+            $relatedAccount = EmailAccountMapping::where('email_connection_id', $connection->id)
+                ->where('bank_code', $counterpartyBank)
+                ->where('last_four', $counterpartyLastFour)
+                ->with('account')
+                ->first()?->account;
+        }
+        if ($relatedAccount && $relatedAccount->id === $mapping?->account_id) {
+            $relatedAccount = null;
+        }
+
+        $type = match (true) {
+            $direction === 'incoming' && $method === 'transfer' && $relatedAccount => 'transfer',
+            $direction === 'incoming' && $method === 'transfer' => null,
+            $direction === 'incoming' => 'income',
+            $direction === 'outgoing' && $method === 'transfer' && $relatedAccount => 'transfer',
+            $direction === 'outgoing' => 'expense',
+            default => null,
+        };
+        $note = $parsed['note'];
+        if ($ai && $aiConfidence >= 0.75 && ! empty($ai['counterparty_name'])) {
+            $note .= ' · '.$ai['counterparty_name'];
+        }
 
         $reason = match (true) {
-            ! $parsed['amount'] => 'Nominal belum terbaca.',
-            ! $parsed['type'] => 'Jenis debit atau kredit belum terbaca.',
+            ! $amount => 'Nominal belum terbaca.',
             ! $mapping => 'Hubungkan bank ini ke akun Cashlog.',
-            default => null,
+            $direction === 'unknown' => 'Arah uang belum jelas; periksa email sebelum mencatat.',
+            $method === 'transfer' && ! $relatedAccount => 'Transfer terdeteksi, tetapi rekening pasangan belum cocok dengan akun milik Anda. Pilih transfer atau pemasukan/pengeluaran setelah memeriksa email.',
+            default => $ai['reason'] ?? null,
         };
 
         $import = EmailTransactionImport::create([
@@ -188,20 +254,29 @@ class GmailSyncService
             'gmail_message_id' => $messageId,
             'bank_code' => $bankCode,
             'bank_name' => $parsed['bank_name'],
-            'amount' => $parsed['amount'],
-            'type' => $parsed['type'],
-            'transaction_date' => $parsed['transaction_date'],
-            'note' => $parsed['note'],
+            'account_id' => $mapping?->account_id,
+            'related_account_id' => $relatedAccount?->id,
+            'amount' => $amount,
+            'type' => $type,
+            'direction' => $direction,
+            'method' => $method,
+            'counterparty_bank_code' => $counterpartyBank === 'unknown' ? null : $counterpartyBank,
+            'counterparty_name' => $ai['counterparty_name'] ?? null,
+            'counterparty_last_four' => $counterpartyLastFour,
+            'ai_confidence' => $ai ? $aiConfidence : null,
+            'ai_reason' => $ai['reason'] ?? null,
+            'transaction_date' => $transactionDate,
+            'note' => $note,
             'status' => 'needs_review',
             'review_reason' => $reason,
         ]);
     }
 
-    public function postImport(EmailConnection $connection, EmailTransactionImport $import, int $accountId, string $type, string $amount, string $date, string $note): Transaction
+    public function postImport(EmailConnection $connection, EmailTransactionImport $import, int $accountId, ?int $relatedAccountId, ?string $direction, string $type, string $amount, string $date, string $note): Transaction
     {
         abort_unless($import->email_connection_id === $connection->id && $import->user_id === $connection->user_id, 404);
 
-        return DB::transaction(function () use ($connection, $import, $accountId, $type, $amount, $date, $note) {
+        return DB::transaction(function () use ($connection, $import, $accountId, $relatedAccountId, $direction, $type, $amount, $date, $note) {
             $locked = EmailTransactionImport::where('user_id', $connection->user_id)
                 ->where('email_connection_id', $connection->id)
                 ->lockForUpdate()->findOrFail($import->id);
@@ -210,9 +285,18 @@ class GmailSyncService
             }
             abort_unless($locked->status === 'needs_review', 409, 'Impor ini sudah diproses.');
             abort_unless(Account::where('user_id', $connection->user_id)->whereKey($accountId)->exists(), 404);
+            if ($type === 'transfer') {
+                $direction = $direction ?: $locked->direction;
+                abort_unless(in_array($direction, ['incoming', 'outgoing'], true), 422, 'Pilih arah transfer terlebih dahulu.');
+                abort_unless($relatedAccountId && $relatedAccountId !== $accountId
+                    && Account::where('user_id', $connection->user_id)->whereKey($relatedAccountId)->exists(), 422, 'Pilih akun pasangan transfer milik Anda.');
+            }
 
+            $sourceAccountId = $type === 'transfer' && $direction === 'incoming' ? $relatedAccountId : $accountId;
+            $destinationAccountId = $type === 'transfer' && $direction === 'incoming' ? $accountId : $relatedAccountId;
             $transaction = $this->transactions->createTransaction($connection->user, [
-                'account_id' => $accountId,
+                'account_id' => $sourceAccountId,
+                'related_account_id' => $destinationAccountId,
                 'type' => $type,
                 'amount' => $amount,
                 'date' => $date,
@@ -224,6 +308,75 @@ class GmailSyncService
 
             return $transaction;
         }, 3);
+    }
+
+    public function reanalyzeImport(EmailTransactionImport $import): EmailTransactionImport
+    {
+        $connection = $import->connection;
+        abort_unless($connection->ai_enabled && config('services.devflow_ai.enabled') && config('services.devflow_ai.key'), 403, 'Aktifkan bantuan Gemini untuk Gmail ini terlebih dahulu.');
+        $message = $this->gmail->request($connection, 'GET', 'messages/'.rawurlencode($import->gmail_message_id), ['format' => 'full']);
+        $parsed = $this->parser->parse($message);
+        abort_unless($parsed, 422, 'Email ini tidak lagi dikenali sebagai notifikasi transaksi.');
+        $ai = $this->aiParser->parse($this->parser->extractText($message));
+        abort_unless($ai, 503, 'Gemini belum aktif atau tidak dapat menganalisis email ini.');
+
+        $confidence = (float) ($ai['confidence'] ?? 0);
+        $aiDirection = $confidence >= 0.75 ? ($ai['direction'] ?? 'unknown') : 'unknown';
+        $direction = $aiDirection === 'unknown' || $parsed['direction'] === $aiDirection
+            ? ($parsed['direction'] === 'unknown' ? $aiDirection : $parsed['direction'])
+            : 'unknown';
+        $method = $confidence >= 0.75 && ($parsed['method'] === 'unknown' || $parsed['method'] === 'transfer')
+            ? ($ai['method'] ?? $parsed['method'])
+            : $parsed['method'];
+        $amount = $parsed['amount'];
+        if ($confidence >= 0.85 && ! empty($ai['amount'])) {
+            $amount = number_format((float) $ai['amount'], 2, '.', '');
+        }
+        $date = $confidence >= 0.9 && ! empty($ai['date']) ? $ai['date'] : $parsed['transaction_date'];
+        $bankCode = $parsed['bank_code'];
+        $mappings = EmailAccountMapping::where('email_connection_id', $connection->id)->where('bank_code', $bankCode)->get();
+        $lastFour = $confidence >= 0.75 ? ($ai['primary_account_last_four'] ?? null) : null;
+        $mapping = $lastFour ? $mappings->first(fn ($item) => $item->last_four === $lastFour) : null;
+        $mapping ??= $mappings->count() === 1 ? $mappings->first() : null;
+        $counterpartyBank = $confidence >= 0.75 ? ($ai['counterparty_bank_code'] ?? null) : null;
+        $counterpartyLastFour = $confidence >= 0.75 ? ($ai['counterparty_last_four'] ?? null) : null;
+        $related = $counterpartyBank && $counterpartyBank !== 'unknown' && $counterpartyLastFour
+            ? EmailAccountMapping::where('email_connection_id', $connection->id)->where('bank_code', $counterpartyBank)->where('last_four', $counterpartyLastFour)->first()?->account
+            : null;
+        if ($related && $related->id === $mapping?->account_id) {
+            $related = null;
+        }
+        $type = match (true) {
+            $direction === 'incoming' && $method === 'transfer' && $related => 'transfer',
+            $direction === 'incoming' && $method === 'transfer' => null,
+            $direction === 'incoming' => 'income',
+            $direction === 'outgoing' && $method === 'transfer' && $related => 'transfer',
+            $direction === 'outgoing' => 'expense',
+            default => null,
+        };
+        $reason = $method === 'transfer' && ! $related
+            ? 'Gemini mendeteksi transfer, tetapi rekening pasangan belum dipastikan. Pilih akun dan jenis transaksi setelah memeriksa email.'
+            : ($ai['reason'] ?? 'Saran Gemini siap ditinjau.');
+        $note = $parsed['note'].(! empty($ai['counterparty_name']) ? ' · '.$ai['counterparty_name'] : '');
+
+        $import->forceFill([
+            'account_id' => $mapping?->account_id,
+            'related_account_id' => $related?->id,
+            'amount' => $amount,
+            'type' => $type,
+            'direction' => $direction,
+            'method' => $method,
+            'counterparty_bank_code' => $counterpartyBank === 'unknown' ? null : $counterpartyBank,
+            'counterparty_name' => $ai['counterparty_name'] ?? null,
+            'counterparty_last_four' => $counterpartyLastFour,
+            'ai_confidence' => $confidence,
+            'ai_reason' => $reason,
+            'transaction_date' => $date,
+            'note' => $note,
+            'review_reason' => $reason,
+        ])->save();
+
+        return $import->fresh();
     }
 
     public function stopWatch(EmailConnection $connection): void

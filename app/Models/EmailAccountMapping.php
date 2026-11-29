@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EmailAccountMapping extends Model
 {
-    protected $fillable = ['email_connection_id', 'bank_code', 'account_id'];
+    protected $fillable = ['email_connection_id', 'bank_code', 'account_id', 'last_four'];
 
     public function connection(): BelongsTo
     {

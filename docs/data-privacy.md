@@ -7,14 +7,14 @@ Dokumen sumber OCR disimpan pada private disk. Dokumen dan hasil ekstraksi sensi
 ## Data yang diproses
 
 - Data akun, kategori, transaksi, anggaran, tujuan, dan aset disimpan di database aplikasi.
-- Jika pengguna menghubungkan Gmail, Gmail API memeriksa header email baru dan hanya mengambil isi pesan dari domain pengirim bank yang diizinkan administrator. Isi mentah tidak disimpan. Token OAuth disimpan dengan cast enkripsi Laravel; ID pesan dan hasil ekstraksi minimum disimpan untuk deduplikasi dan tinjauan. Semua hasil menunggu konfirmasi pengguna sebelum menjadi transaksi. Memutus koneksi mencabut token Google dan menghapus koneksi, pemetaan, serta draft impor; transaksi Ledger yang sudah dicatat tetap tersimpan.
+- Jika pengguna menghubungkan Gmail, Gmail API memeriksa header email baru dan hanya mengambil isi pesan dari domain pengirim bank yang diizinkan administrator. Isi mentah tidak disimpan. Token OAuth disimpan dengan cast enkripsi Laravel; ID pesan dan hasil ekstraksi minimum disimpan untuk deduplikasi dan tinjauan. Pemetaan rekening dapat menyimpan empat digit terakhir, bukan nomor lengkap. Semua hasil menunggu konfirmasi pengguna sebelum menjadi transaksi. Memutus koneksi mencabut token Google dan menghapus koneksi, pemetaan, serta draft impor; transaksi Ledger yang sudah dicatat tetap tersimpan.
 - Gambar OCR disimpan pada disk privat selama periode retensi; teks mentah, hasil parsing, dan confidence disimpan sementara untuk membantu pemeriksaan draft dan kemudian dihapus. Ringkasan status impor tetap disimpan.
 - Webhook WhatsApp menyimpan nomor telepon, isi pesan, status pemrosesan, dan balasan untuk deduplikasi serta retry. Webhook baru tidak lagi menyimpan payload mentah provider; payload yang tersimpan dari versi sebelumnya tetap ada sampai pengelola menetapkan prosedur penghapusannya.
-- Parser Gemini dapat menerima teks pesan WhatsApp dan nama akun/kategori milik pengguna saat `DEVFLOW_AI_ENABLED` aktif dan API key tersedia. Pastikan pemberitahuan privasi menjelaskan pemrosesan oleh Google Gemini sebelum fitur ini digunakan oleh pengguna.
+- Parser Gemini untuk WhatsApp dapat menerima teks pesan serta nama akun/kategori yang relevan saat `DEVFLOW_AI_ENABLED` aktif dan API key tersedia. Parser Gmail hanya mengirim potongan teks transaksi yang disamarkan saat pengelola mengaktifkan AI, pengguna menyalakannya per koneksi Gmail, dan aturan deterministik belum cukup atau email tampak sebagai transfer. Alamat email, nomor referensi, dan nomor rekening lengkap tidak dikirim; isi Gmail mentah tidak disimpan. Hasil AI divalidasi dan hanya menjadi saran untuk antrean review, bukan perintah pencatatan.
 
 ## Pengaturan yang harus dikonfirmasi sebelum penggunaan publik
 
-1. Tampilkan pemberitahuan yang mudah ditemukan tentang data yang dikirim ke Evolution API dan, bila diaktifkan, Google Gemini.
+1. Pemberitahuan pemrosesan WhatsApp dan Gmail AI ditampilkan di pengaturan integrasi; tinjau teksnya jika cakupan provider atau penyamaran data berubah.
 2. Tetapkan dan jalankan scheduler untuk retensi hasil OCR. Riwayat pesan WhatsApp belum dihapus otomatis.
 3. Tetapkan prosedur penghapusan akun dan ekspor data pengguna.
 4. Batasi akses staf ke database dan backup; enkripsi backup dan gunakan HTTPS untuk semua integrasi.

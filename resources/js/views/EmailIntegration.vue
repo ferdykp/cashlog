@@ -28,6 +28,7 @@ const status = ref({
     pending_count: 0,
     configured: false,
     push_enabled: false,
+    ai_available: false,
 });
 const imports = ref([]);
 const accounts = ref([]);
@@ -36,6 +37,7 @@ const mappingForm = reactive({
     connection_id: "",
     bank_code: "bca",
     account_id: "",
+    last_four: "",
 });
 
 const bankOptions = [
@@ -45,6 +47,16 @@ const bankOptions = [
     { value: "seabank", label: "SeaBank" },
 ];
 const activeConnections = computed(() => status.value.connections || []);
+
+function aiEnabledFor(item) {
+    return (
+        status.value.ai_available &&
+        activeConnections.value.find(
+            (connection) =>
+                Number(connection.id) === Number(item.connection_id),
+        )?.ai_enabled
+    );
+}
 
 function messageFromError(err) {
     return (
@@ -91,7 +103,15 @@ function draftFor(item) {
             )
             ?.mappings?.find((mapping) => mapping.bank_code === item.bank_code);
         drafts[item.id] = {
-            account_id: existing?.account_id ? String(existing.account_id) : "",
+            account_id: item.account_id
+                ? String(item.account_id)
+                : existing?.account_id
+                  ? String(existing.account_id)
+                  : "",
+            related_account_id: item.related_account_id
+                ? String(item.related_account_id)
+                : "",
+            direction: item.direction || "",
             type: item.type || "",
             amount: item.amount || "",
             date: item.date || "",
@@ -125,10 +145,11 @@ async function load() {
     }
 }
 
-async function saveMapping(connectionId, bankCode, accountId) {
+async function saveMapping(connectionId, bankCode, accountId, lastFour) {
     await api.put(`/api/integrations/email/${connectionId}/mappings`, {
         bank_code: bankCode,
         account_id: Number(accountId),
+        last_four: lastFour || null,
     });
 }
 
@@ -140,6 +161,7 @@ async function addMapping() {
             mappingForm.connection_id,
             mappingForm.bank_code,
             mappingForm.account_id,
+            mappingForm.last_four,
         );
         notify.notify({
             message: "Pemetaan akun email tersimpan.",
@@ -153,11 +175,39 @@ async function addMapping() {
     }
 }
 
+async function updateAiPreference(connection) {
+    busyId.value = `ai-setting-${connection.id}`;
+    try {
+        await api.put(`/api/integrations/email/${connection.id}/ai`, {
+            enabled: !connection.ai_enabled,
+        });
+        notify.notify({
+            message: connection.ai_enabled
+                ? "Bantuan Gemini dinonaktifkan."
+                : "Bantuan Gemini diaktifkan.",
+            type: "success",
+        });
+        await load();
+    } catch (err) {
+        notify.notify({ message: messageFromError(err), type: "error" });
+    } finally {
+        busyId.value = null;
+    }
+}
+
 async function confirmImport(item) {
     const draft = draftFor(item);
-    if (!draft.account_id || !draft.type || !draft.amount || !draft.date) {
+    if (
+        !draft.account_id ||
+        !draft.type ||
+        !draft.amount ||
+        !draft.date ||
+        (draft.type === "transfer" && !draft.related_account_id) ||
+        (draft.type === "transfer" && !draft.direction)
+    ) {
         notify.notify({
-            message: "Lengkapi akun, jenis, nominal, dan tanggal transaksi.",
+            message:
+                "Lengkapi akun, jenis, nominal, tanggal, arah, dan akun pasangan untuk transfer.",
             type: "error",
         });
         return;
@@ -166,6 +216,10 @@ async function confirmImport(item) {
     try {
         await api.post(`/api/integrations/email/imports/${item.id}/confirm`, {
             account_id: Number(draft.account_id),
+            related_account_id: draft.related_account_id
+                ? Number(draft.related_account_id)
+                : null,
+            direction: draft.direction || null,
             type: draft.type,
             amount: draft.amount,
             date: draft.date,
@@ -188,6 +242,23 @@ async function ignoreImport(item) {
     try {
         await api.post(`/api/integrations/email/imports/${item.id}/ignore`);
         notify.notify({ message: "Email diabaikan.", type: "success" });
+        await load();
+    } catch (err) {
+        notify.notify({ message: messageFromError(err), type: "error" });
+    } finally {
+        busyId.value = null;
+    }
+}
+
+async function reanalyzeImport(item) {
+    busyId.value = `ai-${item.id}`;
+    try {
+        await api.post(`/api/integrations/email/imports/${item.id}/reanalyze`);
+        delete drafts[item.id];
+        notify.notify({
+            message: "Saran Gemini diperbarui. Periksa sebelum mencatat.",
+            type: "success",
+        });
         await load();
     } catch (err) {
         notify.notify({ message: messageFromError(err), type: "error" });
@@ -285,9 +356,21 @@ onMounted(async () => {
                 </h2>
                 <p class="text-xs sm:text-sm text-ink-600 mt-1 leading-relaxed">
                     Ledger membaca email dari pengirim bank yang diizinkan untuk
-                    menemukan transaksi. Isi email mentah tidak disimpan. Semua
-                    hasil masuk ke tinjauan sebelum saldo berubah. Gmail yang
-                    dihubungkan boleh berbeda dari email login Ledger.
+                    menemukan transaksi. Isi email mentah tidak disimpan.
+                    <template v-if="status.ai_available">
+                        Potongan teks transaksi yang disamarkan dapat dikirim ke
+                        Gemini jika bantuan diaktifkan untuk Gmail ini; tetap
+                        periksa sebelum dicatat.
+                    </template>
+                    Semua hasil masuk ke tinjauan sebelum saldo berubah. Gmail
+                    yang dihubungkan boleh berbeda dari email login Ledger.
+                </p>
+                <p
+                    v-if="!status.ai_available"
+                    class="text-xs text-amber-800 mt-2"
+                >
+                    Gemini belum dikonfigurasi di server. Klasifikasi berbasis
+                    aturan bank tetap berjalan.
                 </p>
             </div>
         </section>
@@ -396,6 +479,24 @@ onMounted(async () => {
                         </div>
                     </div>
                     <div class="flex items-center gap-2 self-end sm:self-auto">
+                        <button
+                            v-if="status.ai_available"
+                            type="button"
+                            @click="updateAiPreference(connection)"
+                            :disabled="busyId === `ai-setting-${connection.id}`"
+                            class="min-h-10 px-3 rounded-lg border text-xs font-semibold disabled:opacity-50"
+                            :class="
+                                connection.ai_enabled
+                                    ? 'border-violet-200 bg-violet-50 text-violet-800'
+                                    : 'border-line-200 text-ink-600 hover:bg-paper-50'
+                            "
+                        >
+                            {{
+                                connection.ai_enabled
+                                    ? "Matikan Gemini"
+                                    : "Aktifkan Gemini"
+                            }}
+                        </button>
                         <a
                             v-if="connection.status === 'reauthorize'"
                             href="/auth/gmail/redirect"
@@ -434,6 +535,11 @@ onMounted(async () => {
                     >
                         <p class="text-xs font-semibold text-ink-800">
                             {{ mapping.bank_code.toUpperCase() }}
+                            {{
+                                mapping.last_four
+                                    ? `****${mapping.last_four}`
+                                    : ""
+                            }}
                             → {{ mapping.account_name || "Akun dihapus" }}
                         </p>
                     </div>
@@ -450,9 +556,9 @@ onMounted(async () => {
                     Hubungkan bank ke wallet Ledger
                 </h2>
                 <p class="text-xs text-ink-500 mt-1">
-                    Pilih penyedia yang dikenali dan wallet Ledger tujuan. Nomor
-                    rekening tidak diperlukan; setiap impor tetap masuk ke
-                    tinjauan.
+                    Hubungkan bank ke wallet Ledger. Empat digit terakhir
+                    membantu membedakan beberapa rekening. Jangan masukkan nomor
+                    rekening lengkap.
                 </p>
             </div>
             <form
@@ -519,6 +625,17 @@ onMounted(async () => {
                         </select>
                     </div>
                 </label>
+                <label class="space-y-1.5 text-xs font-semibold text-ink-600">
+                    4 digit terakhir (opsional)
+                    <input
+                        v-model="mappingForm.last_four"
+                        inputmode="numeric"
+                        pattern="[0-9]{4}"
+                        maxlength="4"
+                        placeholder="Contoh: 0432"
+                        class="w-full h-11 rounded-xl border border-line-200 bg-paper-0 px-3 text-sm text-ink-900 focus:border-violet-600 focus:outline-none"
+                    />
+                </label>
                 <button
                     type="submit"
                     :disabled="busyId === 'mapping' || !accounts.length"
@@ -544,6 +661,18 @@ onMounted(async () => {
                     <p class="text-xs text-ink-500 mt-1">
                         Pastikan nominal, arah transaksi, tanggal, dan akun
                         benar sebelum saldo berubah.
+                    </p>
+                    <p
+                        v-if="
+                            status.ai_available &&
+                            !activeConnections.some(
+                                (connection) => connection.ai_enabled,
+                            )
+                        "
+                        class="text-xs text-amber-700 mt-2"
+                    >
+                        Gemini tersedia. Aktifkan bantuan per Gmail di kartu
+                        kotak masuk jika ingin memakai saran AI.
                     </p>
                 </div>
                 <span
@@ -583,6 +712,61 @@ onMounted(async () => {
                         >
                             <AlertCircle class="w-3.5 h-3.5" />{{ item.reason }}
                         </p>
+                        <p
+                            v-if="item.ai_reason"
+                            class="text-xs text-violet-800 mt-2 rounded-lg bg-violet-50 border border-violet-100 p-2"
+                        >
+                            Saran Gemini<span
+                                v-if="item.ai_confidence !== null"
+                            >
+                                ·
+                                {{
+                                    Math.round(
+                                        Number(item.ai_confidence) * 100,
+                                    )
+                                }}% yakin</span
+                            >: {{ item.ai_reason }}
+                        </p>
+                        <p
+                            v-if="item.possible_duplicate_status"
+                            class="text-xs text-amber-900 mt-2 rounded-lg bg-amber-50 border border-amber-200 p-2"
+                        >
+                            <AlertCircle class="w-3.5 h-3.5 inline mr-1" />
+                            Ada email
+                            {{
+                                providerLabel(item.possible_duplicate_bank) ||
+                                item.possible_duplicate_bank
+                            }}
+                            dengan arah berlawanan, tanggal dan nominal sama.
+                            Mungkin notifikasi transfer yang sama<span
+                                v-if="
+                                    item.possible_duplicate_status === 'posted'
+                                "
+                            >
+                                dan sudah dicatat</span
+                            >; periksa sebelum mencatat lagi.
+                        </p>
+                        <p
+                            v-if="
+                                item.counterparty_name ||
+                                item.counterparty_bank_code
+                            "
+                            class="text-xs text-ink-500 mt-2"
+                        >
+                            Lawan transaksi:
+                            {{ item.counterparty_name || "nama tidak terbaca" }}
+                            <span v-if="item.counterparty_bank_code">
+                                ·
+                                {{
+                                    providerLabel(
+                                        item.counterparty_bank_code,
+                                    ) || item.counterparty_bank_code
+                                }}
+                            </span>
+                            <span v-if="item.counterparty_last_four">
+                                · ****{{ item.counterparty_last_four }}
+                            </span>
+                        </p>
                     </div>
                     <div class="sm:text-right">
                         <p class="text-lg font-bold text-ink-900">
@@ -596,7 +780,12 @@ onMounted(async () => {
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label class="space-y-1 text-xs font-semibold text-ink-600"
-                        >Akun
+                        >{{
+                            draftFor(item).type === "transfer" &&
+                            draftFor(item).direction === "incoming"
+                                ? "Akun tujuan"
+                                : "Akun transaksi"
+                        }}
                         <div class="email-select-wrap">
                             <select
                                 v-model="draftFor(item).account_id"
@@ -623,6 +812,61 @@ onMounted(async () => {
                                 <option value="">Pilih jenis</option>
                                 <option value="expense">Pengeluaran</option>
                                 <option value="income">Pemasukan</option>
+                                <option value="transfer">
+                                    Transfer antar akun
+                                </option>
+                            </select>
+                        </div>
+                    </label>
+                    <label
+                        v-if="draftFor(item).type === 'transfer'"
+                        class="space-y-1 text-xs font-semibold text-ink-600"
+                        >{{
+                            draftFor(item).direction === "incoming"
+                                ? "Akun asal"
+                                : "Akun tujuan"
+                        }}
+                        <div class="email-select-wrap">
+                            <select
+                                v-model="draftFor(item).related_account_id"
+                                class="email-select w-full h-11 rounded-xl border border-line-200 bg-paper-0 px-3 text-sm text-ink-900 focus:border-violet-600 focus:outline-none"
+                            >
+                                <option value="" disabled>
+                                    Pilih akun tujuan
+                                </option>
+                                <option
+                                    v-for="account in accounts.filter(
+                                        (account) =>
+                                            String(account.id) !==
+                                            draftFor(item).account_id,
+                                    )"
+                                    :key="account.id"
+                                    :value="String(account.id)"
+                                >
+                                    {{ account.name }}
+                                </option>
+                            </select>
+                        </div>
+                    </label>
+                    <label
+                        v-if="
+                            draftFor(item).type === 'transfer' &&
+                            !draftFor(item).direction
+                        "
+                        class="space-y-1 text-xs font-semibold text-ink-600"
+                        >Arah transfer
+                        <div class="email-select-wrap">
+                            <select
+                                v-model="draftFor(item).direction"
+                                class="email-select w-full h-11 rounded-xl border border-line-200 bg-paper-0 px-3 text-sm text-ink-900 focus:border-violet-600 focus:outline-none"
+                            >
+                                <option value="">Pilih arah</option>
+                                <option value="incoming">
+                                    Dana masuk ke akun transaksi
+                                </option>
+                                <option value="outgoing">
+                                    Dana keluar dari akun transaksi
+                                </option>
                             </select>
                         </div>
                     </label>
@@ -656,6 +900,25 @@ onMounted(async () => {
                 <div
                     class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 border-t border-line-100 pt-3"
                 >
+                    <button
+                        v-if="aiEnabledFor(item)"
+                        type="button"
+                        @click="reanalyzeImport(item)"
+                        :disabled="
+                            busyId === `ai-${item.id}` || busyId === item.id
+                        "
+                        class="min-h-11 px-4 rounded-xl border border-violet-200 bg-violet-50 text-violet-800 text-sm font-semibold hover:bg-violet-100 disabled:opacity-50"
+                    >
+                        <Loader2
+                            v-if="busyId === `ai-${item.id}`"
+                            class="w-4 h-4 inline animate-spin mr-1"
+                        />
+                        {{
+                            item.ai_reason
+                                ? "Analisis ulang dengan Gemini"
+                                : "Analisis dengan Gemini"
+                        }}
+                    </button>
                     <button
                         type="button"
                         @click="ignoreImport(item)"

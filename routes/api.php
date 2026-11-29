@@ -46,7 +46,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/integrations/email', [EmailIntegrationController::class, 'status']);
     Route::get('/integrations/email/imports', [EmailIntegrationController::class, 'imports']);
     Route::put('/integrations/email/{connection}/mappings', [EmailIntegrationController::class, 'saveMapping']);
+    Route::put('/integrations/email/{connection}/ai', [EmailIntegrationController::class, 'updateAiPreference'])->middleware('throttle:10,1');
     Route::post('/integrations/email/imports/{import}/confirm', [EmailIntegrationController::class, 'confirm']);
+    Route::post('/integrations/email/imports/{import}/reanalyze', [EmailIntegrationController::class, 'reanalyze'])->middleware('throttle:5,1');
     Route::post('/integrations/email/imports/{import}/ignore', [EmailIntegrationController::class, 'ignore']);
     Route::delete('/integrations/email/{connection}', [EmailIntegrationController::class, 'disconnect']);
     Route::post('/integrations/whatsapp/pairing', [WhatsAppIntegrationController::class, 'pairing'])->middleware('throttle:5,1');

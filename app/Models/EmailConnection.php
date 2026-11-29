@@ -12,6 +12,7 @@ class EmailConnection extends Model
         'user_id', 'provider', 'email', 'access_token', 'refresh_token',
         'access_token_expires_at', 'history_id', 'watch_expires_at',
         'status', 'last_sync_at', 'last_error',
+        'ai_enabled',
     ];
 
     protected $hidden = ['access_token', 'refresh_token'];
@@ -22,6 +23,7 @@ class EmailConnection extends Model
         'access_token_expires_at' => 'datetime',
         'watch_expires_at' => 'datetime',
         'last_sync_at' => 'datetime',
+        'ai_enabled' => 'boolean',
     ];
 
     public function user(): BelongsTo

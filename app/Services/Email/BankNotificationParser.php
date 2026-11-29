@@ -29,8 +29,7 @@ class BankNotificationParser
             return null;
         }
 
-        $body = $this->body($payload);
-        $text = trim(html_entity_decode(strip_tags($body), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $text = $this->extractText($message);
         $subject = (string) $headers->get('subject', '');
         $haystack = strtolower($subject.' '.$text);
 
@@ -54,6 +53,12 @@ class BankNotificationParser
             },
             'amount' => $this->amount($text),
             'type' => $this->type($text),
+            'direction' => match ($this->type($text)) {
+                'income' => 'incoming',
+                'expense' => 'outgoing',
+                default => 'unknown',
+            },
+            'method' => $this->method($text),
             'transaction_date' => $internalDate->toDateString(),
             'note' => 'Notifikasi transaksi '.match ($bankCode) {
                 'blu' => 'blu',
@@ -62,6 +67,11 @@ class BankNotificationParser
                 default => 'BCA',
             },
         ];
+    }
+
+    public function extractText(array $message): string
+    {
+        return trim(html_entity_decode(strip_tags($this->body($message['payload'] ?? [])), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     }
 
     private function senderAddress(string $from): ?string
@@ -75,7 +85,8 @@ class BankNotificationParser
 
     private function amount(string $text): ?string
     {
-        if (! preg_match('/(?:transaksi|pembayaran|pembelian|nominal|jumlah|sebesar|amount)[^\r\n]{0,70}?(?:rp\.?\s*|idr\s*)([\d.,]+)/iu', $text, $match)
+        if (! preg_match('/(?:total|nominal\s+transfer|jumlah\s+transfer|nominal\s+tagihan|jumlah|sebesar|amount)[^\r\n]{0,70}?(?:rp\.?\s*|idr\s*)([\d.,]+)/iu', $text, $match)
+            && ! preg_match('/(?:transaksi|pembayaran|pembelian|nominal)[^\r\n]{0,70}?(?:rp\.?\s*|idr\s*)([\d.,]+)/iu', $text, $match)
             && ! preg_match('/(?:rp\.?\s*|idr\s*)([\d.,]+)/iu', $text, $match)) {
             return null;
         }
@@ -103,6 +114,18 @@ class BankNotificationParser
         }
 
         return null;
+    }
+
+    private function method(string $text): string
+    {
+        return match (true) {
+            preg_match('/\bqris\b/i', $text) === 1 => 'qris',
+            preg_match('/bi[- ]?fast|\btransfer\b/i', $text) === 1 => 'transfer',
+            preg_match('/\bkartu\s+kredit\b|\bdebit card\b/i', $text) === 1 => 'card',
+            preg_match('/tagihan|pembayaran/i', $text) === 1 => 'bill',
+            preg_match('/tarik tunai|penarikan tunai/i', $text) === 1 => 'cash_withdrawal',
+            default => 'unknown',
+        };
     }
 
     private function body(array $part): string
