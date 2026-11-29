@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
+import MoneyInput from "@/components/MoneyInput.vue";
 import {
     AlertCircle,
     ArrowLeft,
@@ -596,39 +597,41 @@ onMounted(async () => {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label class="space-y-1 text-xs font-semibold text-ink-600"
                         >Akun
-                        <select
-                            v-model="draftFor(item).account_id"
-                            class="w-full h-11 rounded-xl border border-line-200 bg-paper-0 px-3 text-sm text-ink-900 focus:border-violet-600 focus:outline-none"
-                        >
-                            <option value="" disabled>Pilih akun</option>
-                            <option
-                                v-for="account in accounts"
-                                :key="account.id"
-                                :value="String(account.id)"
+                        <div class="email-select-wrap">
+                            <select
+                                v-model="draftFor(item).account_id"
+                                class="email-select w-full h-11 rounded-xl border border-line-200 bg-paper-0 px-3 text-sm text-ink-900 focus:border-violet-600 focus:outline-none"
                             >
-                                {{ account.name }}
-                            </option>
-                        </select>
+                                <option value="" disabled>Pilih akun</option>
+                                <option
+                                    v-for="account in accounts"
+                                    :key="account.id"
+                                    :value="String(account.id)"
+                                >
+                                    {{ account.name }}
+                                </option>
+                            </select>
+                        </div>
                     </label>
                     <label class="space-y-1 text-xs font-semibold text-ink-600"
                         >Jenis
-                        <select
-                            v-model="draftFor(item).type"
-                            class="w-full h-11 rounded-xl border border-line-200 bg-paper-0 px-3 text-sm text-ink-900 focus:border-violet-600 focus:outline-none"
-                        >
-                            <option value="">Pilih jenis</option>
-                            <option value="expense">Pengeluaran</option>
-                            <option value="income">Pemasukan</option>
-                        </select>
+                        <div class="email-select-wrap">
+                            <select
+                                v-model="draftFor(item).type"
+                                class="email-select w-full h-11 rounded-xl border border-line-200 bg-paper-0 px-3 text-sm text-ink-900 focus:border-violet-600 focus:outline-none"
+                            >
+                                <option value="">Pilih jenis</option>
+                                <option value="expense">Pengeluaran</option>
+                                <option value="income">Pemasukan</option>
+                            </select>
+                        </div>
                     </label>
                     <label class="space-y-1 text-xs font-semibold text-ink-600"
                         >Nominal
-                        <input
+                        <MoneyInput
                             v-model="draftFor(item).amount"
-                            inputmode="decimal"
-                            type="number"
-                            min="1"
-                            step="0.01"
+                            :min="1"
+                            :step="0.01"
                             class="w-full h-11 rounded-xl border border-line-200 bg-paper-0 px-3 text-sm text-ink-900 focus:border-violet-600 focus:outline-none"
                         />
                     </label>

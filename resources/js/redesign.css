@@ -1195,3 +1195,10 @@ body {
 .wallet-card::after { display: none !important; }
 .wallet-card-edge,
 .home-wallet-card-edge { display: none !important; }
+
+/* Prevent select indicators from tiling across the control on either theme. */
+:root :is(.app-page, .dialog-backdrop) select:not([multiple]):not([class~="appearance-none"]) {
+    background-repeat: no-repeat !important;
+    background-position: right 14px center !important;
+    background-size: 16px 16px !important;
+}
