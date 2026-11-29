@@ -22,15 +22,17 @@ return new class extends Migration
                 });
             }
 
-            if ($this->hasIndex('email_account_mappings', 'email_mapping_unique')) {
-                Schema::table('email_account_mappings', function (Blueprint $table) {
-                    $table->dropUnique('email_mapping_unique');
-                });
-            }
-
             if (! $this->hasIndex('email_account_mappings', 'email_mapping_bank_last_four_unique')) {
                 Schema::table('email_account_mappings', function (Blueprint $table) {
                     $table->unique(['email_connection_id', 'bank_code', 'last_four'], 'email_mapping_bank_last_four_unique');
+                });
+            }
+
+            // Add the replacement first because the original unique index also
+            // backs the email_connection_id foreign key in MySQL.
+            if ($this->hasIndex('email_account_mappings', 'email_mapping_unique')) {
+                Schema::table('email_account_mappings', function (Blueprint $table) {
+                    $table->dropUnique('email_mapping_unique');
                 });
             }
         }
