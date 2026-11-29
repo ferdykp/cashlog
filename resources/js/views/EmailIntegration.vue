@@ -11,8 +11,10 @@ import {
     ExternalLink,
     Loader2,
     Mail,
+    Pencil,
     RefreshCw,
     ShieldCheck,
+    Trash2,
     Unplug,
 } from "@lucide/vue";
 import api from "@/lib/axios";
@@ -39,6 +41,7 @@ const mappingForm = reactive({
     account_id: "",
     last_four: "",
 });
+const editingMappingId = ref(null);
 
 const bankOptions = [
     { value: "bca", label: "BCA" },
@@ -157,14 +160,75 @@ async function addMapping() {
     if (!mappingForm.connection_id || !mappingForm.account_id) return;
     busyId.value = "mapping";
     try {
-        await saveMapping(
-            mappingForm.connection_id,
-            mappingForm.bank_code,
-            mappingForm.account_id,
-            mappingForm.last_four,
-        );
+        const payload = {
+            bank_code: mappingForm.bank_code,
+            account_id: Number(mappingForm.account_id),
+            last_four: mappingForm.last_four || null,
+        };
+        if (editingMappingId.value) {
+            await api.put(
+                `/api/integrations/email/mappings/${editingMappingId.value}`,
+                payload,
+            );
+        } else {
+            await saveMapping(
+                mappingForm.connection_id,
+                mappingForm.bank_code,
+                mappingForm.account_id,
+                mappingForm.last_four,
+            );
+        }
         notify.notify({
-            message: "Pemetaan akun email tersimpan.",
+            message: editingMappingId.value
+                ? "Pemetaan akun diperbarui."
+                : "Pemetaan akun email tersimpan.",
+            type: "success",
+        });
+        resetMappingForm();
+        await load();
+    } catch (err) {
+        notify.notify({ message: messageFromError(err), type: "error" });
+    } finally {
+        busyId.value = null;
+    }
+}
+
+function editMapping(connection, mapping) {
+    editingMappingId.value = mapping.id;
+    mappingForm.connection_id = String(connection.id);
+    mappingForm.bank_code = mapping.bank_code;
+    mappingForm.account_id = String(mapping.account_id);
+    mappingForm.last_four = mapping.last_four || "";
+    document.querySelector("#email-mapping-bank")?.focus();
+}
+
+function cancelMappingEdit() {
+    resetMappingForm();
+}
+
+function resetMappingForm() {
+    editingMappingId.value = null;
+    mappingForm.bank_code = "bca";
+    mappingForm.account_id = "";
+    mappingForm.last_four = "";
+}
+
+async function deleteMapping(mapping) {
+    const accountName = mapping.account_name || "Akun dihapus";
+    if (
+        !window.confirm(
+            `Hapus pemetaan ${mapping.bank_code.toUpperCase()} → ${accountName}? Transaksi yang sudah dicatat tidak berubah.`,
+        )
+    ) {
+        return;
+    }
+
+    busyId.value = `mapping-${mapping.id}`;
+    try {
+        await api.delete(`/api/integrations/email/mappings/${mapping.id}`);
+        if (editingMappingId.value === mapping.id) cancelMappingEdit();
+        notify.notify({
+            message: "Pemetaan akun dihapus.",
             type: "success",
         });
         await load();
@@ -542,6 +606,32 @@ onMounted(async () => {
                             }}
                             → {{ mapping.account_name || "Akun dihapus" }}
                         </p>
+                        <div class="flex items-center gap-2 self-end sm:self-auto">
+                            <button
+                                type="button"
+                                @click="editMapping(connection, mapping)"
+                                :disabled="busyId === `mapping-${mapping.id}`"
+                                :aria-label="`Edit pemetaan ${mapping.bank_code.toUpperCase()}`"
+                                title="Edit pemetaan"
+                                class="min-h-11 min-w-11 rounded-lg border border-line-200 text-ink-600 flex items-center justify-center hover:bg-paper-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-50"
+                            >
+                                <Pencil class="w-4 h-4" />
+                            </button>
+                            <button
+                                type="button"
+                                @click="deleteMapping(mapping)"
+                                :disabled="busyId === `mapping-${mapping.id}`"
+                                :aria-label="`Hapus pemetaan ${mapping.bank_code.toUpperCase()}`"
+                                title="Hapus pemetaan"
+                                class="min-h-11 min-w-11 rounded-lg border border-line-200 text-ink-500 flex items-center justify-center hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:opacity-50"
+                            >
+                                <Loader2
+                                    v-if="busyId === `mapping-${mapping.id}`"
+                                    class="w-4 h-4 animate-spin"
+                                />
+                                <Trash2 v-else class="w-4 h-4" />
+                            </button>
+                        </div>
                     </div>
                 </div>
             </article>
@@ -571,6 +661,7 @@ onMounted(async () => {
                         <select
                             v-model="mappingForm.connection_id"
                             required
+                            :disabled="!!editingMappingId"
                             class="email-select w-full h-11 rounded-xl border border-line-200 bg-paper-0 px-3 text-sm text-ink-900 focus:border-violet-600 focus:outline-none"
                         >
                             <option
@@ -587,6 +678,7 @@ onMounted(async () => {
                     Bank
                     <div class="email-select-wrap">
                         <select
+                            id="email-mapping-bank"
                             v-model="mappingForm.bank_code"
                             required
                             class="email-select w-full h-11 rounded-xl border border-line-200 bg-paper-0 px-3 text-sm text-ink-900 focus:border-violet-600 focus:outline-none"
@@ -636,16 +728,27 @@ onMounted(async () => {
                         class="w-full h-11 rounded-xl border border-line-200 bg-paper-0 px-3 text-sm text-ink-900 focus:border-violet-600 focus:outline-none"
                     />
                 </label>
-                <button
-                    type="submit"
-                    :disabled="busyId === 'mapping' || !accounts.length"
-                    class="sm:col-span-2 lg:col-span-3 min-h-11 px-4 rounded-xl border border-violet-200 bg-violet-50 text-violet-800 text-sm font-bold flex items-center justify-center gap-2 hover:bg-violet-100 disabled:opacity-50"
-                >
-                    <Loader2
-                        v-if="busyId === 'mapping'"
-                        class="w-4 h-4 animate-spin"
-                    /><Check v-else class="w-4 h-4" /> Simpan pemetaan
-                </button>
+                <div class="sm:col-span-2 lg:col-span-3 flex gap-2">
+                    <button
+                        type="submit"
+                        :disabled="busyId === 'mapping' || !accounts.length"
+                        class="flex-1 min-h-11 px-4 rounded-xl border border-violet-200 bg-violet-50 text-violet-800 text-sm font-bold flex items-center justify-center gap-2 hover:bg-violet-100 disabled:opacity-50"
+                    >
+                        <Loader2
+                            v-if="busyId === 'mapping'"
+                            class="w-4 h-4 animate-spin"
+                        /><Check v-else class="w-4 h-4" />
+                        {{ editingMappingId ? "Simpan perubahan" : "Simpan pemetaan" }}
+                    </button>
+                    <button
+                        v-if="editingMappingId"
+                        type="button"
+                        @click="cancelMappingEdit"
+                        class="min-h-11 px-4 rounded-xl border border-line-200 text-ink-600 text-sm font-semibold hover:bg-paper-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+                    >
+                        Batal
+                    </button>
+                </div>
             </form>
         </section>
 

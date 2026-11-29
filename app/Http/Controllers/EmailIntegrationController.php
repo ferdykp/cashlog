@@ -122,6 +122,54 @@ class EmailIntegrationController extends Controller
         return response()->json(['message' => 'Pemetaan akun email tersimpan.', 'data' => ['id' => $mapping->id]]);
     }
 
+    public function updateMapping(Request $request, EmailAccountMapping $mapping): JsonResponse
+    {
+        $connection = $mapping->connection;
+        abort_unless($connection && $connection->user_id === $request->user()->id, 404);
+
+        $data = $request->validate([
+            'bank_code' => ['required', Rule::in(['bca', 'blu', 'mandiri', 'seabank'])],
+            'account_id' => ['required', 'integer'],
+            'last_four' => ['nullable', 'regex:/^\d{4}$/'],
+        ]);
+        $account = Account::where('user_id', $request->user()->id)
+            ->where('is_archived', false)
+            ->whereKey($data['account_id'])
+            ->firstOrFail();
+
+        if ($account->provider && $account->provider !== 'other' && $account->provider !== $data['bank_code']) {
+            abort(422, 'Penyedia wallet tidak sesuai dengan bank yang dipetakan.');
+        }
+
+        $lastFour = $data['last_four'] ?? null;
+        $duplicate = EmailAccountMapping::where('email_connection_id', $connection->id)
+            ->where('bank_code', $data['bank_code'])
+            ->where('last_four', $lastFour)
+            ->where('id', '<>', $mapping->id)
+            ->exists();
+        if ($duplicate) {
+            abort(422, 'Pemetaan untuk bank dan 4 digit rekening tersebut sudah ada.');
+        }
+
+        $mapping->update([
+            'bank_code' => $data['bank_code'],
+            'account_id' => $account->id,
+            'last_four' => $lastFour,
+        ]);
+
+        return response()->json(['message' => 'Pemetaan akun diperbarui.']);
+    }
+
+    public function deleteMapping(Request $request, EmailAccountMapping $mapping): JsonResponse
+    {
+        $connection = $mapping->connection;
+        abort_unless($connection && $connection->user_id === $request->user()->id, 404);
+
+        $mapping->delete();
+
+        return response()->json(['message' => 'Pemetaan akun dihapus.']);
+    }
+
     public function updateAiPreference(Request $request, EmailConnection $connection): JsonResponse
     {
         abort_unless($connection->user_id === $request->user()->id, 404);
