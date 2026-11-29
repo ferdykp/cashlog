@@ -228,10 +228,8 @@ class GmailSyncService
         }
 
         $type = match (true) {
-            $direction === 'incoming' && $method === 'transfer' && $relatedAccount => 'transfer',
-            $direction === 'incoming' && $method === 'transfer' => null,
+            $method === 'transfer' => 'transfer',
             $direction === 'incoming' => 'income',
-            $direction === 'outgoing' && $method === 'transfer' && $relatedAccount => 'transfer',
             $direction === 'outgoing' => 'expense',
             default => null,
         };
@@ -347,10 +345,8 @@ class GmailSyncService
             $related = null;
         }
         $type = match (true) {
-            $direction === 'incoming' && $method === 'transfer' && $related => 'transfer',
-            $direction === 'incoming' && $method === 'transfer' => null,
+            $method === 'transfer' => 'transfer',
             $direction === 'incoming' => 'income',
-            $direction === 'outgoing' && $method === 'transfer' && $related => 'transfer',
             $direction === 'outgoing' => 'expense',
             default => null,
         };

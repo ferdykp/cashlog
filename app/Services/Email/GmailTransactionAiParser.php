@@ -63,7 +63,15 @@ PROMPT],
         $text = mb_substr($text, 0, 6000);
         $text = preg_replace('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu', '[alamat disamarkan]', $text) ?? $text;
         $text = preg_replace('/(?:no\.?\s*ref(?:erensi)?|mpan|terminal\s*id|tid|rrn|cpan)\s*[:#-]?\s*[^\r\n]+/iu', '[referensi disamarkan]', $text) ?? $text;
-        $text = preg_replace('/(rekening|account|source of fund|sumber dana)\s*[:#-]?\s*(?:\+?\d[\d\s-]{6,}\d)/iu', '$1 ****', $text) ?? $text;
+        $text = preg_replace_callback(
+            '/(rekening|account|source of fund|sumber dana)(\s*[:#-]?\s*)(?:\+?\d[\d\s-]{6,}\d)/iu',
+            function (array $match): string {
+                $digits = preg_replace('/\D/', '', $match[0]) ?? '';
+
+                return $match[1].$match[2].'****'.substr($digits, -4);
+            },
+            $text,
+        ) ?? $text;
         $text = preg_replace_callback('/(?<!\d)(?:\d[ -]?){10,18}(?!\d)/u', function (array $match): string {
             $digits = preg_replace('/\D/', '', $match[0]) ?? '';
 
