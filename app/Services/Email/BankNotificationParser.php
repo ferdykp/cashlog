@@ -91,7 +91,9 @@ class BankNotificationParser
     private function type(string $text): ?string
     {
         $incoming = preg_match('/\bkredit\b|\bcredit\b|uang masuk|dana masuk|diterima|penerimaan|transfer dari|top.?up berhasil/i', $text);
-        $outgoing = preg_match('/\bdebit\b|\bdebited\b|uang keluar|dana keluar|pembayaran|pembelian|tarik tunai|transfer ke/i', $text);
+        $bluQrPayment = preg_match('/\bqris\b/i', $text) && preg_match('/\bpakai\s+blu\b/i', $text);
+        $outgoing = preg_match('/\bdebit\b|\bdebited\b|uang keluar|dana keluar|pembayaran|pembelian|tarik tunai|transfer ke/i', $text)
+            || $bluQrPayment;
 
         if ($incoming && ! $outgoing) {
             return 'income';
