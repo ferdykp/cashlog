@@ -18,6 +18,6 @@ Schedule::command('ocr:cleanup-expired')
     ->withoutOverlapping();
 
 Schedule::command('gmail:sync')
-    ->everyFiveMinutes()
+    ->everyMinute()
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping();

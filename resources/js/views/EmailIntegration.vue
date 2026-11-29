@@ -1163,10 +1163,10 @@ onUnmounted(() => {
             <p v-if="status.push_enabled">
                 Push Gmail aktif. Email baru memicu sinkronisasi otomatis dan
                 antrean diperbarui di halaman ini setiap 15 detik. Sinkronisasi
-                berkala setiap 5 menit tetap menjadi cadangan.
+                berkala setiap 1 menit tetap menjadi cadangan.
             </p>
             <p v-else>
-                Push Gmail belum aktif. Saat ini sinkronisasi berjalan setiap 5
+                Push Gmail belum aktif. Saat ini sinkronisasi berjalan setiap 1
                 menit; aktifkan Cloud Pub/Sub agar email baru memicu proses
                 otomatis. Antrean di halaman ini diperbarui setiap 15 detik.
             </p>
