@@ -101,20 +101,59 @@ function dateLabel(value) {
 
 function draftFor(item) {
     if (!drafts[item.id]) {
-        const existing = activeConnections.value
-            .find(
-                (connection) =>
-                    Number(connection.id) === Number(item.connection_id),
-            )
-            ?.mappings?.find((mapping) => mapping.bank_code === item.bank_code);
+        const connection = activeConnections.value.find(
+            (connection) =>
+                Number(connection.id) === Number(item.connection_id),
+        );
+        const mappings = connection?.mappings || [];
+        const existing = mappings.find(
+            (mapping) => mapping.bank_code === item.bank_code,
+        );
+        const counterpartyMappings = mappings.filter(
+            (mapping) =>
+                mapping.bank_code ===
+                String(item.counterparty_bank_code || "").toLowerCase(),
+        );
+        const exactCounterpartyMapping = item.counterparty_last_four
+            ? counterpartyMappings.find(
+                  (mapping) =>
+                      mapping.last_four === item.counterparty_last_four,
+              )
+            : null;
+        const genericCounterpartyMappings = counterpartyMappings.filter(
+            (mapping) => !mapping.last_four,
+        );
+        const counterpartyCandidates = exactCounterpartyMapping
+            ? [exactCounterpartyMapping]
+            : genericCounterpartyMappings.length
+              ? genericCounterpartyMappings
+              : counterpartyMappings;
+        const counterpartyAccountIds = [
+            ...new Set(
+                counterpartyCandidates.map((mapping) =>
+                    String(mapping.account_id),
+                ),
+            ),
+        ];
+        const mappedCounterpartyAccountId =
+            counterpartyAccountIds.length === 1
+                ? counterpartyAccountIds[0]
+                : "";
+        const sourceAccountId = item.account_id || existing?.account_id;
+        const relatedAccountId =
+            item.related_account_id ||
+            (mappedCounterpartyAccountId !== String(sourceAccountId || "")
+                ? mappedCounterpartyAccountId
+                : "");
+
         drafts[item.id] = {
             account_id: item.account_id
                 ? String(item.account_id)
                 : existing?.account_id
                   ? String(existing.account_id)
                   : "",
-            related_account_id: item.related_account_id
-                ? String(item.related_account_id)
+            related_account_id: relatedAccountId
+                ? String(relatedAccountId)
                 : "",
             direction: item.direction || "",
             type: item.type || "",
