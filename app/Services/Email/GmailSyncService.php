@@ -219,11 +219,9 @@ class GmailSyncService
             : $parsed['counterparty_last_four'];
         $relatedAccount = null;
         if ($counterpartyBank && $counterpartyBank !== 'unknown' && $counterpartyLastFour) {
-            $relatedAccount = EmailAccountMapping::where('email_connection_id', $connection->id)
-                ->where('bank_code', $counterpartyBank)
-                ->where('last_four', $counterpartyLastFour)
-                ->with('account')
-                ->first()?->account;
+            $relatedAccount = $this->mappedCounterpartyAccount($connection, $counterpartyBank, $counterpartyLastFour);
+        } elseif ($counterpartyBank && $counterpartyBank !== 'unknown') {
+            $relatedAccount = $this->mappedCounterpartyAccount($connection, $counterpartyBank);
         }
         if ($relatedAccount && $relatedAccount->id === $mapping?->account_id) {
             $relatedAccount = null;
@@ -342,8 +340,8 @@ class GmailSyncService
         $counterpartyLastFour = $confidence >= 0.75
             ? ($parsed['counterparty_last_four'] ?? $ai['counterparty_last_four'] ?? null)
             : $parsed['counterparty_last_four'];
-        $related = $counterpartyBank && $counterpartyBank !== 'unknown' && $counterpartyLastFour
-            ? EmailAccountMapping::where('email_connection_id', $connection->id)->where('bank_code', $counterpartyBank)->where('last_four', $counterpartyLastFour)->first()?->account
+        $related = $counterpartyBank && $counterpartyBank !== 'unknown'
+            ? $this->mappedCounterpartyAccount($connection, $counterpartyBank, $counterpartyLastFour)
             : null;
         if ($related && $related->id === $mapping?->account_id) {
             $related = null;
@@ -386,6 +384,29 @@ class GmailSyncService
         } catch (Throwable $exception) {
             Log::info('Gmail watch stop skipped.', ['connection_id' => $connection->id, 'exception' => class_basename($exception)]);
         }
+    }
+
+    private function mappedCounterpartyAccount(EmailConnection $connection, string $bankCode, ?string $lastFour = null): ?Account
+    {
+        $mappings = EmailAccountMapping::where('email_connection_id', $connection->id)
+            ->where('bank_code', $bankCode)
+            ->whereHas('account', fn ($query) => $query->where('is_archived', false))
+            ->with('account')
+            ->get();
+
+        if ($lastFour) {
+            $exact = $mappings->first(fn (EmailAccountMapping $mapping) => $mapping->last_four === $lastFour);
+            if ($exact?->account) {
+                return $exact->account;
+            }
+        }
+
+        $genericMappings = $mappings->filter(fn (EmailAccountMapping $mapping) => blank($mapping->last_four));
+        $candidates = $genericMappings->isNotEmpty() ? $genericMappings : $mappings;
+
+        return $candidates->pluck('account_id')->unique()->count() === 1
+            ? $candidates->first()?->account
+            : null;
     }
 
     public function revoke(EmailConnection $connection): bool
