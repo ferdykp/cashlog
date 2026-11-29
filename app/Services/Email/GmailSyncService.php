@@ -159,7 +159,6 @@ class GmailSyncService
 
         $metadata = $this->gmail->request($connection, 'GET', 'messages/'.rawurlencode($messageId), [
             'format' => 'metadata',
-            'metadataHeaders' => 'From Subject',
         ]);
         $headers = collect($metadata['payload']['headers'] ?? [])->mapWithKeys(fn ($header) => [strtolower($header['name'] ?? '') => (string) ($header['value'] ?? '')]);
         $bankCode = $this->parser->identifyBank((string) $headers->get('from', ''));
