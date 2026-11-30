@@ -49,6 +49,7 @@ import {
     MessageCircle,
     Tags,
     Settings,
+    Mail,
 } from "@lucide/vue";
 import api from "@/lib/axios";
 
@@ -66,6 +67,7 @@ const {
 } = storeToRefs(budgetStore);
 
 const recentTransactions = ref([]);
+const emailReviewSummary = ref(null);
 const showAllApps = ref(false);
 const transactionsLoaded = ref(false);
 const isLoadingTransactions = ref(true);
@@ -82,6 +84,8 @@ const balanceVisible = ref(
     localStorage.getItem("ledger:balance-visible") !== "false",
 );
 const activeWalletIndex = ref(0);
+let emailReviewTimer = null;
+let refreshingEmailReview = false;
 const walletDrag = ref(null);
 const walletDragOffset = ref(0);
 const lastWalletSwipeAt = ref(0);
@@ -105,6 +109,31 @@ function toggleBalanceVisibility() {
 }
 function privateMoney(value) {
     return balanceVisible.value ? formatRupiah(value) : "Rp ••••••••";
+}
+const emailReviewItems = computed(() => emailReviewSummary.value?.pending_preview || []);
+const emailReviewCount = computed(() => Number(emailReviewSummary.value?.pending_count || 0));
+const hasEmailConnection = computed(() => (emailReviewSummary.value?.connections || []).length > 0);
+function emailBankLabel(code) {
+    return ({ bca: "BCA", blu: "blu", mandiri: "Mandiri", seabank: "SeaBank" })[String(code || "").toLowerCase()] || "Bank";
+}
+function emailTypeLabel(type, method) {
+    if (type === "income") return "Pemasukan";
+    if (type === "expense") return "Pengeluaran";
+    if (type === "transfer") return "Transfer antar akun";
+    if (method === "qris") return "QRIS";
+    return "Perlu diklasifikasi";
+}
+async function refreshEmailReviewSummary() {
+    if (refreshingEmailReview || document.visibilityState !== "visible") return;
+    refreshingEmailReview = true;
+    try {
+        const response = await api.get("/api/integrations/email");
+        emailReviewSummary.value = response.data?.data || null;
+    } catch {
+        // Keep the dashboard usable if email status is temporarily unavailable.
+    } finally {
+        refreshingEmailReview = false;
+    }
 }
 function getWalletIcon(type) {
     if (type === "bank") return Building2;
@@ -391,6 +420,8 @@ async function fetchNetWorthData() {
 }
 onMounted(() => {
     void refreshDashboard();
+    void refreshEmailReviewSummary();
+    emailReviewTimer = window.setInterval(refreshEmailReviewSummary, 15000);
     window.addEventListener("ledger:data-changed", refreshDashboard);
 
     const loadSection = (element, load) => {
@@ -438,6 +469,7 @@ onMounted(() => {
     });
 });
 onUnmounted(() => {
+    window.clearInterval(emailReviewTimer);
     window.removeEventListener("ledger:data-changed", refreshDashboard);
     sectionObserver?.disconnect();
 });
@@ -493,6 +525,37 @@ async function fetchCashFlowData() {
                 <p class="home-subtitle">Hai {{ authStore.user?.name || "" }}, ini yang perlu kamu tahu hari ini.</p>
             </div>
         </header>
+
+        <section v-if="hasEmailConnection" class="home-email-review" :class="{ 'has-pending': emailReviewCount > 0 }" aria-labelledby="email-review-title">
+            <div class="home-email-review-main">
+                <span class="home-email-review-icon" aria-hidden="true"><Mail /></span>
+                <div class="home-email-review-copy">
+                    <div class="home-email-review-heading">
+                        <h2 id="email-review-title">{{ emailReviewCount > 0 ? "Transaksi email perlu ditinjau" : "Tinjauan transaksi email" }}</h2>
+                        <span v-if="emailReviewCount > 0" class="home-email-review-count" role="status" aria-atomic="true" :aria-label="`${emailReviewCount} transaksi email menunggu ditinjau`">{{ emailReviewCount }} menunggu</span>
+                    </div>
+                    <p v-if="emailReviewCount > 0">Periksa transaksi baru sebelum masuk ke saldo dan laporan.</p>
+                    <p v-else>Tidak ada transaksi email yang menunggu.</p>
+                </div>
+            </div>
+
+            <ul v-if="emailReviewItems.length" class="home-email-review-list">
+                <li v-for="item in emailReviewItems" :key="item.id">
+                    <span class="home-email-review-item-icon" aria-hidden="true"><Mail /></span>
+                    <span class="home-email-review-item-copy">
+                        <b>{{ emailBankLabel(item.bank_code) }} · {{ emailTypeLabel(item.type, item.method) }}</b>
+                        <small>{{ item.counterparty_name || item.email || "Email bank" }}<span v-if="item.date"> · {{ new Date(`${item.date}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) }}</span></small>
+                    </span>
+                    <strong>{{ item.amount ? privateMoney(item.amount) : "Nominal belum terbaca" }}</strong>
+                </li>
+                <li v-if="emailReviewCount > emailReviewItems.length" class="home-email-review-more">+{{ emailReviewCount - emailReviewItems.length }} transaksi lainnya menunggu</li>
+            </ul>
+
+            <div class="home-email-review-action">
+                <span v-if="emailReviewCount === 0" class="home-email-review-clear"><span aria-hidden="true">✓</span> Semua sudah ditinjau</span>
+                <router-link to="/settings/email" class="home-email-review-link">{{ emailReviewCount > 0 ? "Tinjau sekarang" : "Buka integrasi email" }}<ChevronRight aria-hidden="true" /></router-link>
+            </div>
+        </section>
 
         <section v-if="!accountStore.isLoading && accountStore.accounts.length === 0" class="home-onboarding">
             <div><b>Mulai dari dompet pertamamu</b><p>Tambahkan rekening, e-wallet, atau uang tunai untuk melihat posisi keuangan.</p></div>

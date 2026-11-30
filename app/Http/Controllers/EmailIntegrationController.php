@@ -41,7 +41,23 @@ class EmailIntegrationController extends Controller
             && (bool) config('services.gmail.pubsub_topic')
             && $connected->isNotEmpty()
             && $connected->every(fn (EmailConnection $connection) => $connection->watch_expires_at?->isFuture() ?? false);
-        $pending = EmailTransactionImport::where('user_id', $request->user()->id)->where('status', 'needs_review')->count();
+        $pendingQuery = EmailTransactionImport::where('user_id', $request->user()->id)->where('status', 'needs_review');
+        $pending = (clone $pendingQuery)->count();
+        $pendingPreview = (clone $pendingQuery)
+            ->with('connection:id,email')
+            ->orderByDesc('created_at')
+            ->limit(3)
+            ->get(['id', 'email_connection_id', 'bank_code', 'amount', 'type', 'method', 'transaction_date', 'counterparty_name'])
+            ->map(fn (EmailTransactionImport $import) => [
+                'id' => $import->id,
+                'email' => $import->connection?->email,
+                'bank_code' => $import->bank_code,
+                'amount' => $import->amount,
+                'type' => $import->type,
+                'method' => $import->method,
+                'date' => $import->transaction_date?->format('Y-m-d'),
+                'counterparty_name' => $import->counterparty_name,
+            ])->values();
 
         return response()->json(['data' => [
             'provider' => 'gmail',
@@ -49,6 +65,7 @@ class EmailIntegrationController extends Controller
             'push_enabled' => $pushEnabled,
             'ai_available' => (bool) (config('services.devflow_ai.enabled') && config('services.devflow_ai.key')),
             'pending_count' => $pending,
+            'pending_preview' => $pendingPreview,
             'connections' => $connections->map(fn (EmailConnection $connection) => [
                 'id' => $connection->id,
                 'email' => $connection->email,
