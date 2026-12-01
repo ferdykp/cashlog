@@ -35,6 +35,7 @@
 - **Pindai bukti:** ekstrak informasi dari gambar struk menjadi draft transaksi yang bisa diperiksa sebelum disimpan.
 - **Keuangan bersama:** undang anggota untuk mengelola dana, target, dan aset bersama.
 - **WhatsApp:** hubungkan WhatsApp untuk mencatat transaksi melalui pesan.
+- **Email Integration:** hubungkan akun Gmail untuk mendapatkan realtime transaction otomatis.
 - **PWA:** dapat dipasang di perangkat dan menerima gambar melalui fitur berbagi sistem operasi.
 - **Navigasi SPA:** perpindahan menu menggunakan Vue Router tanpa memuat ulang seluruh dokumen. Halaman dimuat terpisah agar bagian yang tidak dibuka tidak ikut masuk ke bundle awal.
 
@@ -70,14 +71,14 @@ Nilai uang di backend dihitung menggunakan representasi desimal, bukan floating 
 
 ## Teknologi
 
-| Bagian | Teknologi |
-| --- | --- |
-| Backend dan API | PHP 8.3+, Laravel 13, Laravel Sanctum |
-| Frontend | Vue 3, Vue Router, Pinia, Vite 8 |
-| Styling dan ikon | Tailwind CSS 4, Lucide Vue |
-| Grafik | ApexCharts |
-| Database | SQLite untuk pengembangan; MySQL/MariaDB juga didukung |
-| PWA | Service worker dengan Workbox dan Vite PWA |
+| Bagian           | Teknologi                                              |
+| ---------------- | ------------------------------------------------------ |
+| Backend dan API  | PHP 8.3+, Laravel 13, Laravel Sanctum                  |
+| Frontend         | Vue 3, Vue Router, Pinia, Vite 8                       |
+| Styling dan ikon | Tailwind CSS 4, Lucide Vue                             |
+| Grafik           | ApexCharts                                             |
+| Database         | SQLite untuk pengembangan; MySQL/MariaDB juga didukung |
+| PWA              | Service worker dengan Workbox dan Vite PWA             |
 
 ## Menjalankan secara lokal
 
