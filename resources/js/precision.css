@@ -354,11 +354,20 @@ button, a { touch-action: manipulation; }
 .home-email-review-list { display:grid;grid-column:1/-1;gap:0;margin:0;padding:0;list-style:none;border-top:1px solid var(--line); }
 .home-email-review-list li { display:flex;min-width:0;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line); }
 .home-email-review-list li:last-child { border-bottom:0; }
+.home-email-review-list .home-email-review-item { flex-wrap:wrap; }
 .home-email-review-item-icon { width:32px;height:32px;border-radius:10px;color:var(--ink-muted);background:var(--surface-muted); }.home-email-review-item-icon svg { width:16px;height:16px; }
 .home-email-review-item-copy { display:flex;min-width:0;flex:1;flex-direction:column;gap:3px; }
 .home-email-review-item-copy b { overflow:hidden;color:var(--ink-soft);font-size:12px;font-weight:680;text-overflow:ellipsis;white-space:nowrap; }
 .home-email-review-item-copy small { overflow:hidden;color:var(--ink-muted);font-size:11px;text-overflow:ellipsis;white-space:nowrap; }
+.home-email-review-item-actions { display:flex;align-items:center;justify-content:flex-end;gap:7px; }
 .home-email-review-list strong { max-width:48%;color:var(--ink);font-size:12px;font-variant-numeric:tabular-nums;text-align:right; }
+.home-email-review-item-review,.home-email-review-item-confirm { display:inline-flex;min-height:44px;align-items:center;justify-content:center;gap:6px;padding:0 11px;border:1px solid var(--line);border-radius:11px;color:var(--ink-soft);background:var(--surface);font:inherit;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap; }
+.home-email-review-item-review:hover { border-color:var(--warning);color:var(--warning); }
+.home-email-review-item-confirm { border-color:color-mix(in srgb,var(--positive) 36%,var(--line));color:var(--positive);cursor:pointer; }
+.home-email-review-item-confirm:hover:not(:disabled) { background:var(--positive-soft); }
+.home-email-review-item-confirm:disabled { cursor:wait;opacity:.62; }
+.home-email-review-item-review:focus-visible,.home-email-review-item-confirm:focus-visible { outline:2px solid var(--accent-strong);outline-offset:2px; }
+.home-email-review-item-review svg,.home-email-review-item-confirm svg { width:15px;height:15px; }
 .home-email-review-more { padding-left:42px!important;color:var(--ink-muted);font-size:11px; }
 .home-email-review-action { display:flex;align-items:center;justify-content:flex-end;gap:10px; }
 .home-email-review-clear { color:var(--positive);font-size:11px;font-weight:680;white-space:nowrap; }
@@ -524,11 +533,13 @@ button, a { touch-action: manipulation; }
     .app-content-inner,.app-page,.page-shell { max-width:760px; }
     .home-overview,.home-activity-grid { grid-template-columns:minmax(0,1fr); }.home-plan-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.home-investments { grid-column:1/-1; }
     .home-email-review { grid-template-columns:minmax(0,1fr);gap:12px;padding:16px; }.home-email-review-action { justify-content:space-between; }.home-email-review-link { flex:1; }
+    .home-email-review-item-actions { flex-wrap:wrap; }
     .home-app-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
     .home-apps-sheet-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @media (max-width:600px) {
     .app-page,.page-shell { gap:17px; }.cashlog-home { gap:17px; }
+    .home-email-review-item-actions { width:100%;margin-left:42px;justify-content:flex-start; }
     .home-heading { align-items:flex-start; }.home-heading h1 { font-size:clamp(29px,8vw,39px); }.home-subtitle { font-size:13px;line-height:1.5; }
     .home-heading .home-add { display:none; }
     .home-onboarding { align-items:flex-start;flex-direction:column;padding:17px; }.home-onboarding .primary-button { width:100%; }

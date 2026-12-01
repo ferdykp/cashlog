@@ -50,12 +50,16 @@ import {
     Tags,
     Settings,
     Mail,
+    Check,
+    LoaderCircle,
 } from "@lucide/vue";
 import api from "@/lib/axios";
+import { useNotificationStore } from "@/stores/notification";
 
 const accountStore = useAccountStore();
 const authStore = useAuthStore();
 const budgetStore = useBudgetStore();
+const notificationStore = useNotificationStore();
 
 const { accounts, cashAvailableTotal, savingsCashTotal } = storeToRefs(accountStore);
 const {
@@ -113,6 +117,7 @@ function privateMoney(value) {
 const emailReviewItems = computed(() => emailReviewSummary.value?.pending_preview || []);
 const emailReviewCount = computed(() => Number(emailReviewSummary.value?.pending_count || 0));
 const hasEmailConnection = computed(() => (emailReviewSummary.value?.connections || []).length > 0);
+const confirmingEmailImportId = ref(null);
 function emailBankLabel(code) {
     return ({ bca: "BCA", blu: "blu", mandiri: "Mandiri", seabank: "SeaBank" })[String(code || "").toLowerCase()] || "Bank";
 }
@@ -133,6 +138,37 @@ async function refreshEmailReviewSummary() {
         // Keep the dashboard usable if email status is temporarily unavailable.
     } finally {
         refreshingEmailReview = false;
+    }
+}
+async function confirmEmailImport(item) {
+    if (!item.quick_confirmable || confirmingEmailImportId.value) return;
+
+    confirmingEmailImportId.value = item.id;
+    try {
+        await api.post(`/api/integrations/email/imports/${item.id}/confirm`, {
+            account_id: Number(item.account_id),
+            related_account_id: item.related_account_id
+                ? Number(item.related_account_id)
+                : null,
+            direction: item.direction || null,
+            type: item.type,
+            amount: item.amount,
+            date: item.date,
+            note: item.note || "Transaksi dari Gmail",
+        });
+        notificationStore.notify({
+            message: "Transaksi email berhasil dicatat.",
+            type: "success",
+        });
+        window.dispatchEvent(new Event("ledger:data-changed"));
+        await refreshEmailReviewSummary();
+    } catch (error) {
+        const message =
+            error.response?.data?.message ||
+            "Transaksi belum dapat dicatat. Buka tinjauan untuk memeriksa datanya.";
+        notificationStore.notify({ message, type: "error" });
+    } finally {
+        confirmingEmailImportId.value = null;
     }
 }
 function getWalletIcon(type) {
@@ -531,22 +567,41 @@ async function fetchCashFlowData() {
                 <span class="home-email-review-icon" aria-hidden="true"><Mail /></span>
                 <div class="home-email-review-copy">
                     <div class="home-email-review-heading">
-                        <h2 id="email-review-title">{{ emailReviewCount > 0 ? "Transaksi email perlu ditinjau" : "Tinjauan transaksi email" }}</h2>
+                        <h2 id="email-review-title">{{ emailReviewCount > 0 ? "Transaksi email menunggu" : "Tinjauan transaksi email" }}</h2>
                         <span v-if="emailReviewCount > 0" class="home-email-review-count" role="status" aria-atomic="true" :aria-label="`${emailReviewCount} transaksi email menunggu ditinjau`">{{ emailReviewCount }} menunggu</span>
                     </div>
-                    <p v-if="emailReviewCount > 0">Periksa transaksi baru sebelum masuk ke saldo dan laporan.</p>
+                    <p v-if="emailReviewCount > 0">Tinjau transaksi atau konfirmasi langsung jika rinciannya sudah tepat.</p>
                     <p v-else>Tidak ada transaksi email yang menunggu.</p>
                 </div>
             </div>
 
             <ul v-if="emailReviewItems.length" class="home-email-review-list">
-                <li v-for="item in emailReviewItems" :key="item.id">
+                <li v-for="item in emailReviewItems" :key="item.id" class="home-email-review-item">
                     <span class="home-email-review-item-icon" aria-hidden="true"><Mail /></span>
                     <span class="home-email-review-item-copy">
                         <b>{{ emailBankLabel(item.bank_code) }} · {{ emailTypeLabel(item.type, item.method) }}</b>
-                        <small>{{ item.counterparty_name || item.email || "Email bank" }}<span v-if="item.date"> · {{ new Date(`${item.date}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) }}</span></small>
+                        <small>{{ item.counterparty_name || item.email || "Email bank" }}<span v-if="item.account_name"> · {{ item.account_name }}</span><span v-if="item.date"> · {{ new Date(`${item.date}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) }}</span></small>
                     </span>
-                    <strong>{{ item.amount ? privateMoney(item.amount) : "Nominal belum terbaca" }}</strong>
+                    <span class="home-email-review-item-actions">
+                        <strong>{{ item.amount ? privateMoney(item.amount) : "Nominal belum terbaca" }}</strong>
+                        <router-link
+                            to="/settings/email"
+                            class="home-email-review-item-review"
+                            :aria-label="`Tinjau transaksi ${item.counterparty_name || emailBankLabel(item.bank_code)}`"
+                        >Tinjau</router-link>
+                        <button
+                            v-if="item.quick_confirmable"
+                            type="button"
+                            class="home-email-review-item-confirm"
+                            :disabled="confirmingEmailImportId !== null"
+                            :aria-label="confirmingEmailImportId === item.id ? 'Mencatat transaksi' : `Konfirmasi ${emailTypeLabel(item.type, item.method)} dari ${item.counterparty_name || emailBankLabel(item.bank_code)}`"
+                            @click="confirmEmailImport(item)"
+                        >
+                            <LoaderCircle v-if="confirmingEmailImportId === item.id" class="animate-spin" aria-hidden="true" />
+                            <Check v-else aria-hidden="true" />
+                            {{ confirmingEmailImportId === item.id ? "Mencatat…" : "Konfirmasi" }}
+                        </button>
+                    </span>
                 </li>
                 <li v-if="emailReviewCount > emailReviewItems.length" class="home-email-review-more">+{{ emailReviewCount - emailReviewItems.length }} transaksi lainnya menunggu</li>
             </ul>

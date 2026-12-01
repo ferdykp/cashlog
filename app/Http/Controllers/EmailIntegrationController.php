@@ -44,20 +44,64 @@ class EmailIntegrationController extends Controller
         $pendingQuery = EmailTransactionImport::where('user_id', $request->user()->id)->where('status', 'needs_review');
         $pending = (clone $pendingQuery)->count();
         $pendingPreview = (clone $pendingQuery)
-            ->with('connection:id,email')
+            ->with([
+                'connection:id,email',
+                'connection.mappings.account',
+                'account:id,user_id,is_archived,name',
+            ])
             ->orderByDesc('created_at')
             ->limit(3)
-            ->get(['id', 'email_connection_id', 'bank_code', 'amount', 'type', 'method', 'transaction_date', 'counterparty_name'])
-            ->map(fn (EmailTransactionImport $import) => [
-                'id' => $import->id,
-                'email' => $import->connection?->email,
-                'bank_code' => $import->bank_code,
-                'amount' => $import->amount,
-                'type' => $import->type,
-                'method' => $import->method,
-                'date' => $import->transaction_date?->format('Y-m-d'),
-                'counterparty_name' => $import->counterparty_name,
-            ])->values();
+            ->get([
+                'id', 'user_id', 'email_connection_id', 'bank_code', 'amount', 'type', 'method',
+                'direction', 'account_id', 'related_account_id', 'counterparty_bank_code',
+                'counterparty_last_four', 'transaction_date', 'counterparty_name', 'note',
+            ])
+            ->map(function (EmailTransactionImport $import) use ($request) {
+                $counterpartyMapping = $import->method === 'transfer' && preg_match('/^\d{4}$/', (string) $import->counterparty_last_four)
+                    ? $import->connection?->mappings->first(fn (EmailAccountMapping $mapping) =>
+                        $mapping->bank_code === $import->counterparty_bank_code
+                        && $mapping->last_four === $import->counterparty_last_four
+                    )
+                    : null;
+                $counterpartyAccount = $counterpartyMapping?->account;
+                $ownsCounterpartyAccount = $counterpartyAccount
+                    && (int) $counterpartyAccount->user_id === (int) $request->user()->id
+                    && ! $counterpartyAccount->is_archived
+                    && (int) $counterpartyAccount->id !== (int) $import->account_id;
+                $relatedAccountId = $ownsCounterpartyAccount ? $counterpartyAccount->id : null;
+                $type = match (true) {
+                    $import->method === 'transfer' && $relatedAccountId => 'transfer',
+                    $import->method === 'transfer' && $import->direction === 'outgoing' => 'expense',
+                    $import->method === 'transfer' && $import->direction === 'incoming' => 'income',
+                    $import->method === 'transfer' => null,
+                    default => $import->type,
+                };
+                $accountReady = $import->account
+                    && (int) $import->account->user_id === (int) $request->user()->id
+                    && ! $import->account->is_archived;
+                $amountReady = is_numeric($import->amount) && (float) $import->amount > 0;
+                $dateReady = $import->transaction_date !== null;
+                $transferReady = $type !== 'transfer'
+                    || ($relatedAccountId && in_array($import->direction, ['incoming', 'outgoing'], true));
+
+                return [
+                    'id' => $import->id,
+                    'email' => $import->connection?->email,
+                    'bank_code' => $import->bank_code,
+                    'amount' => $import->amount,
+                    'type' => $type,
+                    'method' => $import->method,
+                    'direction' => $import->direction,
+                    'account_id' => $import->account_id,
+                    'account_name' => $import->account?->name,
+                    'related_account_id' => $relatedAccountId,
+                    'related_account_name' => $relatedAccountId ? $counterpartyAccount->name : null,
+                    'date' => $import->transaction_date?->format('Y-m-d'),
+                    'note' => $import->note,
+                    'counterparty_name' => $import->counterparty_name,
+                    'quick_confirmable' => (bool) ($accountReady && $amountReady && $dateReady && $type && $transferReady),
+                ];
+            })->values();
 
         return response()->json(['data' => [
             'provider' => 'gmail',
