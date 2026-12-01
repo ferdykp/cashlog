@@ -220,15 +220,15 @@ class GmailSyncService
         $relatedAccount = null;
         if ($counterpartyBank && $counterpartyBank !== 'unknown' && $counterpartyLastFour) {
             $relatedAccount = $this->mappedCounterpartyAccount($connection, $counterpartyBank, $counterpartyLastFour);
-        } elseif ($counterpartyBank && $counterpartyBank !== 'unknown') {
-            $relatedAccount = $this->mappedCounterpartyAccount($connection, $counterpartyBank);
         }
         if ($relatedAccount && $relatedAccount->id === $mapping?->account_id) {
             $relatedAccount = null;
         }
 
         $type = match (true) {
-            $method === 'transfer' => 'transfer',
+            $method === 'transfer' && $relatedAccount => 'transfer',
+            $method === 'transfer' && $direction === 'outgoing' => 'expense',
+            $method === 'transfer' && $direction === 'incoming' => 'income',
             $direction === 'incoming' => 'income',
             $direction === 'outgoing' => 'expense',
             default => null,
@@ -242,7 +242,9 @@ class GmailSyncService
             ! $amount => 'Nominal belum terbaca.',
             ! $mapping => 'Hubungkan bank ini ke akun Cashlog.',
             $direction === 'unknown' => 'Arah uang belum jelas; periksa email sebelum mencatat.',
-            $method === 'transfer' && ! $relatedAccount => 'Transfer terdeteksi, tetapi rekening pasangan belum cocok dengan akun milik Anda. Pilih transfer atau pemasukan/pengeluaran setelah memeriksa email.',
+            $method === 'transfer' && ! $relatedAccount && $direction === 'outgoing' => 'Transfer keluar ke rekening pihak lain; transaksi ini diklasifikasikan sebagai pengeluaran.',
+            $method === 'transfer' && ! $relatedAccount && $direction === 'incoming' => 'Transfer masuk dari rekening pihak lain; transaksi ini diklasifikasikan sebagai pemasukan.',
+            $method === 'transfer' && ! $relatedAccount => 'Transfer terdeteksi, tetapi arah atau rekening pasangan belum dipastikan. Periksa email sebelum mencatat.',
             default => $ai['reason'] ?? null,
         };
 
@@ -340,21 +342,27 @@ class GmailSyncService
         $counterpartyLastFour = $confidence >= 0.75
             ? ($parsed['counterparty_last_four'] ?? $ai['counterparty_last_four'] ?? null)
             : $parsed['counterparty_last_four'];
-        $related = $counterpartyBank && $counterpartyBank !== 'unknown'
+        $related = $counterpartyBank && $counterpartyBank !== 'unknown' && $counterpartyLastFour
             ? $this->mappedCounterpartyAccount($connection, $counterpartyBank, $counterpartyLastFour)
             : null;
         if ($related && $related->id === $mapping?->account_id) {
             $related = null;
         }
         $type = match (true) {
-            $method === 'transfer' => 'transfer',
+            $method === 'transfer' && $related => 'transfer',
+            $method === 'transfer' && $direction === 'outgoing' => 'expense',
+            $method === 'transfer' && $direction === 'incoming' => 'income',
             $direction === 'incoming' => 'income',
             $direction === 'outgoing' => 'expense',
             default => null,
         };
-        $reason = $method === 'transfer' && ! $related
-            ? 'Gemini mendeteksi transfer, tetapi rekening pasangan belum dipastikan. Pilih akun dan jenis transaksi setelah memeriksa email.'
-            : ($ai['reason'] ?? 'Saran Gemini siap ditinjau.');
+        $reason = $method === 'transfer' && ! $related && $direction === 'outgoing'
+            ? 'Transfer keluar ke rekening yang tidak cocok dengan rekening milik Anda; klasifikasikan sebagai pengeluaran.'
+            : ($method === 'transfer' && ! $related && $direction === 'incoming'
+                ? 'Transfer masuk dari rekening lain; klasifikasikan sebagai pemasukan.'
+                : ($method === 'transfer' && ! $related
+                    ? 'Transfer terdeteksi, tetapi arah atau rekening pasangan belum dipastikan. Periksa email sebelum mencatat.'
+                    : ($ai['reason'] ?? 'Saran Gemini siap ditinjau.')));
         $note = $parsed['note'].(! empty($ai['counterparty_name']) ? ' · '.$ai['counterparty_name'] : '');
 
         $import->forceFill([
@@ -386,27 +394,18 @@ class GmailSyncService
         }
     }
 
-    private function mappedCounterpartyAccount(EmailConnection $connection, string $bankCode, ?string $lastFour = null): ?Account
+    private function mappedCounterpartyAccount(EmailConnection $connection, string $bankCode, string $lastFour): ?Account
     {
-        $mappings = EmailAccountMapping::where('email_connection_id', $connection->id)
-            ->where('bank_code', $bankCode)
-            ->whereHas('account', fn ($query) => $query->where('is_archived', false))
-            ->with('account')
-            ->get();
-
-        if ($lastFour) {
-            $exact = $mappings->first(fn (EmailAccountMapping $mapping) => $mapping->last_four === $lastFour);
-            if ($exact?->account) {
-                return $exact->account;
-            }
+        if (! preg_match('/^\d{4}$/', $lastFour)) {
+            return null;
         }
 
-        $genericMappings = $mappings->filter(fn (EmailAccountMapping $mapping) => blank($mapping->last_four));
-        $candidates = $genericMappings->isNotEmpty() ? $genericMappings : $mappings;
-
-        return $candidates->pluck('account_id')->unique()->count() === 1
-            ? $candidates->first()?->account
-            : null;
+        return EmailAccountMapping::where('email_connection_id', $connection->id)
+            ->where('bank_code', $bankCode)
+            ->where('last_four', $lastFour)
+            ->whereHas('account', fn ($query) => $query->where('is_archived', false))
+            ->with('account')
+            ->first()?->account;
     }
 
     public function revoke(EmailConnection $connection): bool

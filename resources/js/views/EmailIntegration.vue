@@ -120,31 +120,23 @@ function draftFor(item) {
                       mapping.last_four === item.counterparty_last_four,
               )
             : null;
-        const genericCounterpartyMappings = counterpartyMappings.filter(
-            (mapping) => !mapping.last_four,
-        );
-        const counterpartyCandidates = exactCounterpartyMapping
-            ? [exactCounterpartyMapping]
-            : genericCounterpartyMappings.length
-              ? genericCounterpartyMappings
-              : counterpartyMappings;
-        const counterpartyAccountIds = [
-            ...new Set(
-                counterpartyCandidates.map((mapping) =>
-                    String(mapping.account_id),
-                ),
-            ),
-        ];
-        const mappedCounterpartyAccountId =
-            counterpartyAccountIds.length === 1
-                ? counterpartyAccountIds[0]
-                : "";
+        const mappedCounterpartyAccountId = exactCounterpartyMapping
+            ? String(exactCounterpartyMapping.account_id)
+            : "";
         const sourceAccountId = item.account_id || existing?.account_id;
         const relatedAccountId =
-            item.related_account_id ||
-            (mappedCounterpartyAccountId !== String(sourceAccountId || "")
+            mappedCounterpartyAccountId &&
+            mappedCounterpartyAccountId !== String(sourceAccountId || "")
                 ? mappedCounterpartyAccountId
-                : "");
+                : "";
+        const type =
+            item.method === "transfer" && !relatedAccountId
+                ? item.direction === "outgoing"
+                    ? "expense"
+                    : item.direction === "incoming"
+                      ? "income"
+                      : item.type || ""
+                : item.type || "";
 
         drafts[item.id] = {
             account_id: item.account_id
@@ -156,13 +148,27 @@ function draftFor(item) {
                 ? String(relatedAccountId)
                 : "",
             direction: item.direction || "",
-            type: item.type || "",
+            type,
             amount: item.amount || "",
             date: item.date || "",
             note: item.note || "",
         };
     }
     return drafts[item.id];
+}
+
+function reviewReason(item) {
+    const draft = draftFor(item);
+
+    if (item.method === "transfer" && draft.type === "expense") {
+        return "Transfer keluar ke rekening pihak lain; diklasifikasikan sebagai pengeluaran.";
+    }
+
+    if (item.method === "transfer" && draft.type === "income") {
+        return "Transfer masuk dari rekening lain; diklasifikasikan sebagai pemasukan.";
+    }
+
+    return item.reason;
 }
 
 async function load() {
@@ -921,10 +927,12 @@ onUnmounted(() => {
                             {{ item.email }} · {{ dateLabel(item.date) }}
                         </p>
                         <p
-                            v-if="item.reason"
+                            v-if="reviewReason(item)"
                             class="text-xs text-amber-800 mt-2 flex items-center gap-1.5"
                         >
-                            <AlertCircle class="w-3.5 h-3.5" />{{ item.reason }}
+                            <AlertCircle class="w-3.5 h-3.5" />{{
+                                reviewReason(item)
+                            }}
                         </p>
                         <p
                             v-if="item.ai_reason"
