@@ -584,11 +584,6 @@ async function fetchCashFlowData() {
                     </span>
                     <span class="home-email-review-item-actions">
                         <strong>{{ item.amount ? privateMoney(item.amount) : "Nominal belum terbaca" }}</strong>
-                        <router-link
-                            to="/settings/email"
-                            class="home-email-review-item-review"
-                            :aria-label="`Tinjau transaksi ${item.counterparty_name || emailBankLabel(item.bank_code)}`"
-                        >Tinjau</router-link>
                         <button
                             v-if="item.quick_confirmable"
                             type="button"
