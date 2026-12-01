@@ -576,7 +576,7 @@ async function fetchCashFlowData() {
             </div>
 
             <ul v-if="emailReviewItems.length" class="home-email-review-list">
-                <li v-for="item in emailReviewItems" :key="item.id" class="home-email-review-item">
+                <li v-for="(item, index) in emailReviewItems" :key="item.id" class="home-email-review-item">
                     <span class="home-email-review-item-icon" aria-hidden="true"><Mail /></span>
                     <span class="home-email-review-item-copy">
                         <b>{{ emailBankLabel(item.bank_code) }} · {{ emailTypeLabel(item.type, item.method) }}</b>
@@ -584,6 +584,11 @@ async function fetchCashFlowData() {
                     </span>
                     <span class="home-email-review-item-actions">
                         <strong>{{ item.amount ? privateMoney(item.amount) : "Nominal belum terbaca" }}</strong>
+                        <router-link
+                            v-if="index === 0"
+                            to="/settings/email"
+                            class="home-email-review-link home-email-review-item-review"
+                        >Tinjau sekarang<ChevronRight aria-hidden="true" /></router-link>
                         <button
                             v-if="item.quick_confirmable"
                             type="button"
@@ -601,9 +606,9 @@ async function fetchCashFlowData() {
                 <li v-if="emailReviewCount > emailReviewItems.length" class="home-email-review-more">+{{ emailReviewCount - emailReviewItems.length }} transaksi lainnya menunggu</li>
             </ul>
 
-            <div class="home-email-review-action">
-                <span v-if="emailReviewCount === 0" class="home-email-review-clear"><span aria-hidden="true">✓</span> Semua sudah ditinjau</span>
-                <router-link to="/settings/email" class="home-email-review-link">{{ emailReviewCount > 0 ? "Tinjau sekarang" : "Buka integrasi email" }}<ChevronRight aria-hidden="true" /></router-link>
+            <div v-if="emailReviewCount === 0" class="home-email-review-action">
+                <span class="home-email-review-clear"><span aria-hidden="true">✓</span> Semua sudah ditinjau</span>
+                <router-link to="/settings/email" class="home-email-review-link">Buka integrasi email<ChevronRight aria-hidden="true" /></router-link>
             </div>
         </section>
 
