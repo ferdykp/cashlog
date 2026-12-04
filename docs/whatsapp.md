@@ -6,7 +6,7 @@
 2. Set `EVOLUTION_WEBHOOK_SECRET` and configure the provider to send the identical value in `X-Ledger-Webhook-Secret`. An unset secret returns HTTP 503; a missing/wrong header returns HTTP 401.
 3. Configure provider retry/backoff for non-2xx responses. Delivery failures return 502. Processing failures leave the inbox row unprocessed and retryable.
 4. Keep provider message IDs stable across retries. Missing IDs are rejected. Outbound echoes, groups, non-message events, and opaque `@lid` identities are ignored; phone-based messages use `@s.whatsapp.net` or a numeric sender.
-5. Pair through the existing OTP page. Legacy `/integrations/whatsapp/pairing` now returns 410, and `LINK` chat commands direct the user to OTP. Disconnect clears pending conversation and verification state.
+5. Pair through the existing OTP page. Legacy `/integrations/whatsapp/pairing` now returns 410. Unknown senders are ignored silently so ordinary chats to a shared WhatsApp number do not receive automatic replies; sending `LINK` explicitly shows the OTP setup instructions. Disconnect clears pending conversation and verification state.
 
 ## Consistency
 

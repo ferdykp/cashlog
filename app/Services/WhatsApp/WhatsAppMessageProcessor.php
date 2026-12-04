@@ -36,7 +36,7 @@ class WhatsAppMessageProcessor
         private WhatsAppCommandService $commands,
     ) {}
 
-    public function handle(string $phone, string $text): string
+    public function handle(string $phone, string $text): ?string
     {
         return DB::transaction(function () use ($phone, $text) {
             $connection = WhatsAppConnection::where(
@@ -44,8 +44,14 @@ class WhatsAppMessageProcessor
                 $phone
             )->where('status', 'connected')->first();
 
-            if (! $connection || preg_match('/^LINK\s+/i', trim($text))) {
+            if (preg_match('/^LINK(?:\s|$)/i', trim($text))) {
                 return WhatsAppMessageFormat::message('Hubungkan WhatsApp', 'Nomor ini belum terhubung ke Ledger.', 'Buka *Pengaturan → WhatsApp* di aplikasi, lalu verifikasi nomor dengan kode OTP untuk mulai mencatat transaksi.');
+            }
+
+            // A shared WhatsApp inbox can receive ordinary personal chats too.
+            // Keep unknown senders silent unless they explicitly ask to link.
+            if (! $connection) {
+                return null;
             }
 
             $user = User::whereKey($connection->user_id)
