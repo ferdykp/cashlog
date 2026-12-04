@@ -119,16 +119,31 @@ class GmailSyncService
                 'status' => 'connected',
             ])->save();
         } catch (Throwable $exception) {
-            $reauthorize = str_contains(strtolower($exception->getMessage()), 'revoked')
-                || str_contains(strtolower($exception->getMessage()), 'expired');
+            $message = strtolower($exception->getMessage());
+            preg_match('/Gmail API returned HTTP (\d{3})\./', $exception->getMessage(), $statusMatch);
+            $httpStatus = isset($statusMatch[1]) ? (int) $statusMatch[1] : null;
+            $reauthorize = str_contains($message, 'revoked')
+                || str_contains($message, 'expired')
+                || str_contains($message, 'refresh token is missing')
+                || $httpStatus === 401;
+            $lastError = match (true) {
+                $reauthorize => 'Akses Gmail berakhir atau dicabut. Hubungkan ulang Gmail untuk melanjutkan.',
+                $httpStatus === 403 => 'Gmail menolak akses (HTTP 403). Periksa Gmail API dan izin OAuth di Google Cloud, lalu hubungkan ulang Gmail.',
+                $httpStatus === 429 => 'Gmail membatasi permintaan sementara (HTTP 429). Coba sinkronkan lagi beberapa menit lagi.',
+                $httpStatus !== null && $httpStatus >= 500 => 'Layanan Gmail sedang bermasalah (HTTP '.$httpStatus.'). Coba sinkronkan lagi beberapa menit lagi.',
+                $httpStatus !== null => 'Gmail menolak permintaan sinkronisasi (HTTP '.$httpStatus.'). Periksa izin Gmail dan konfigurasi integrasi.',
+                default => 'Sinkronisasi Gmail gagal karena gangguan koneksi atau server. Periksa koneksi server dan coba lagi.',
+            };
             $connection->forceFill([
                 'last_sync_at' => now(),
-                'last_error' => $reauthorize
-                    ? 'Akses Gmail berakhir atau dicabut. Hubungkan ulang untuk melanjutkan.'
-                    : 'Sinkronisasi Gmail gagal sementara. Coba lagi nanti.',
+                'last_error' => $lastError,
                 'status' => $reauthorize ? 'reauthorize' : 'error',
             ])->save();
-            Log::warning('Gmail sync failed.', ['connection_id' => $connection->id, 'exception' => class_basename($exception)]);
+            Log::warning('Gmail sync failed.', [
+                'connection_id' => $connection->id,
+                'exception' => class_basename($exception),
+                'gmail_http_status' => $httpStatus,
+            ]);
         }
     }
 
