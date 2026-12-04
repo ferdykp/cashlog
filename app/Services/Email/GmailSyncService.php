@@ -109,7 +109,20 @@ class GmailSyncService
             }
 
             foreach (array_keys($ids) as $messageId) {
-                $this->processMessage($connection, $messageId);
+                try {
+                    $this->processMessage($connection, $messageId);
+                } catch (RuntimeException $exception) {
+                    // Gmail can remove a message after it appears in history but before
+                    // we fetch it. Skip that stale ID so one deleted email cannot block
+                    // the connection from advancing its history cursor forever.
+                    if (! str_contains($exception->getMessage(), 'HTTP 404')) {
+                        throw $exception;
+                    }
+
+                    Log::info('Gmail message disappeared before import; skipped.', [
+                        'connection_id' => $connection->id,
+                    ]);
+                }
             }
 
             $connection->forceFill([
