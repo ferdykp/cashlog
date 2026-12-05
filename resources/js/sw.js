@@ -143,7 +143,6 @@ async function handleShare(request) {
 
     try {
         cache = await caches.open(SHARE_CACHE);
-        await cleanupExpiredShareEntries(cache);
         // Parse once: cloning and buffering the whole multipart request doubles memory
         // use before the file size limit can be checked on low-memory Android devices.
         /*

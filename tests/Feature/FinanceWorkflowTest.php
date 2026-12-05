@@ -6,6 +6,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Services\TransactionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class FinanceWorkflowTest extends TestCase
@@ -61,6 +62,34 @@ class FinanceWorkflowTest extends TestCase
         $this->assertEquals(400, $report['expense']);
         $this->assertEquals(400, array_sum(array_column($report['weekly'], 'expense')));
         $this->assertEquals(200, $report['weekly'][0]['expense']);
+        $this->getJson('/api/transactions?month=2026-02')->assertOk()->assertJsonCount(4, 'data');
+        $this->getJson('/api/transactions?month=2026-03')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/transactions?from=2026-02-07&to=2026-02-08')->assertOk()->assertJsonCount(2, 'data');
+    }
+
+    public function test_monthly_report_uses_three_aggregate_queries_for_any_number_of_transaction_days(): void
+    {
+        $user = User::factory()->create();
+        $account = $user->accounts()->create(['name' => 'Cash', 'type' => 'cash']);
+        foreach (range(1, 31) as $day) {
+            $user->transactions()->create([
+                'account_id' => $account->id,
+                'type' => 'expense',
+                'amount' => '1.00',
+                'date' => sprintf('2026-01-%02d', $day),
+            ]);
+        }
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $report = app(TransactionService::class)->report($user, '2026-01');
+        $queryCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+
+        $this->assertSame(3, $queryCount);
+        $this->assertSame('31.00', $report['expense']);
+        $this->assertSame(['7.00', '7.00', '7.00', '7.00', '3.00'], array_column($report['weekly'], 'expense'));
     }
 
     public function test_accounts_with_transactions_return_validation_error_instead_of_database_error(): void

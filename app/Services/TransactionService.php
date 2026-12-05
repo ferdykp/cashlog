@@ -23,14 +23,14 @@ class TransactionService
             ->whereNull('financial_purpose');
 
         if (! empty($filters['month'])) {
-            [$year, $month] = array_map('intval', explode('-', $filters['month']));
-            $query->whereYear('date', $year)->whereMonth('date', $month);
+            $start = Carbon::createFromFormat('!Y-m', $filters['month'])->startOfMonth();
+            $query->whereBetween('date', [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()]);
         }
         if (! empty($filters['from'])) {
-            $query->whereDate('date', '>=', $filters['from']);
+            $query->where('date', '>=', $filters['from']);
         }
         if (! empty($filters['to'])) {
-            $query->whereDate('date', '<=', $filters['to']);
+            $query->where('date', '<=', $filters['to']);
         }
         if (! empty($filters['type']) && $filters['type'] !== 'all') {
             $query->where('type', $filters['type']);
@@ -185,10 +185,13 @@ class TransactionService
         $prevStart = $start->copy()->subMonth()->startOfMonth();
         $prevEnd = $prevStart->copy()->endOfMonth();
 
-        $summary = fn ($s, $e) => Transaction::where('user_id', $user->id)->whereNull('financial_purpose')->whereBetween('date', [$s->toDateString(), $e->toDateString()])
+        $daily = Transaction::where('user_id', $user->id)->whereNull('financial_purpose')
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->selectRaw("date, COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE 0 END),0) income, COALESCE(SUM(CASE WHEN type='expense' THEN amount ELSE 0 END),0) expense")
+            ->groupBy('date')->get();
+        $prev = Transaction::where('user_id', $user->id)->whereNull('financial_purpose')
+            ->whereBetween('date', [$prevStart->toDateString(), $prevEnd->toDateString()])
             ->selectRaw("COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE 0 END),0) income, COALESCE(SUM(CASE WHEN type='expense' THEN amount ELSE 0 END),0) expense")->first();
-        $cur = $summary($start, $end);
-        $prev = $summary($prevStart, $prevEnd);
 
         $categories = Transaction::leftJoin('categories', 'transactions.category_id', '=', 'categories.id')
             ->where('transactions.user_id', $user->id)->whereNull('transactions.financial_purpose')->where('transactions.type', 'expense')->whereBetween('transactions.date', [$start->toDateString(), $end->toDateString()])
@@ -196,19 +199,20 @@ class TransactionService
             ->selectRaw("COALESCE(categories.name,'Lainnya') name, SUM(transactions.amount) amount")
             ->orderByDesc('amount')->get();
 
-        $weekly = collect(range(1, 5))->map(function ($week) use ($user, $start, $end) {
-            $s = $start->copy()->addDays(($week - 1) * 7);
-            $e = $s->copy()->addDays(6)->min($end);
-            if ($s->gt($end)) {
-                return ['label' => "Week {$week}", 'income' => '0.00', 'expense' => '0.00'];
-            }
-            $r = Transaction::where('user_id', $user->id)->whereNull('financial_purpose')->whereBetween('date', [$s->toDateString(), $e->toDateString()])
-                ->selectRaw("COALESCE(SUM(CASE WHEN type='income' THEN amount ELSE 0 END),0) income, COALESCE(SUM(CASE WHEN type='expense' THEN amount ELSE 0 END),0) expense")->first();
+        $income = '0.00';
+        $expense = '0.00';
+        $weekly = collect(range(1, 5))->map(fn ($week) => ['label' => "Week {$week}", 'income' => '0.00', 'expense' => '0.00'])->all();
+        foreach ($daily as $day) {
+            $week = intdiv($day->date->day - 1, 7);
+            $dayIncome = DecimalMath::add((string) $day->income, '0.00');
+            $dayExpense = DecimalMath::add((string) $day->expense, '0.00');
+            $income = DecimalMath::add($income, $dayIncome);
+            $expense = DecimalMath::add($expense, $dayExpense);
+            $weekly[$week]['income'] = DecimalMath::add($weekly[$week]['income'], $dayIncome);
+            $weekly[$week]['expense'] = DecimalMath::add($weekly[$week]['expense'], $dayExpense);
+        }
 
-            return ['label' => "Week {$week}", 'income' => DecimalMath::add((string) $r->income, '0.00'), 'expense' => DecimalMath::add((string) $r->expense, '0.00')];
-        })->values();
-
-        return ['month' => $month, 'income' => DecimalMath::add((string) $cur->income, '0.00'), 'expense' => DecimalMath::add((string) $cur->expense, '0.00'), 'net' => DecimalMath::subtract((string) $cur->income, (string) $cur->expense),
+        return ['month' => $month, 'income' => $income, 'expense' => $expense, 'net' => DecimalMath::subtract($income, $expense),
             'previous' => ['income' => DecimalMath::add((string) $prev->income, '0.00'), 'expense' => DecimalMath::add((string) $prev->expense, '0.00'), 'net' => DecimalMath::subtract((string) $prev->income, (string) $prev->expense)],
             'categories' => $categories->map(fn ($x) => ['name' => $x->name, 'amount' => DecimalMath::add((string) $x->amount, '0.00')])->values(), 'weekly' => $weekly];
     }

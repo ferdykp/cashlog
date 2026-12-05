@@ -24,7 +24,6 @@ class ExpenseRecapController extends Controller
         $base = Transaction::where('transactions.user_id', $request->user()->id)->whereNull('transactions.financial_purpose')->whereBetween('transactions.date', [$start->toDateString(), $end->toDateString()]);
         $totals = (clone $base)->selectRaw("COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS expense, COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) AS income")->first();
         $expenses = (clone $base)->where('transactions.type', 'expense');
-        $count = (clone $expenses)->count();
         $categories = (clone $expenses)->leftJoin('categories', 'transactions.category_id', '=', 'categories.id')
             ->groupBy('transactions.category_id', 'categories.name')
             ->selectRaw("transactions.category_id, COALESCE(categories.name, 'Tanpa kategori') AS name, SUM(transactions.amount) AS amount, COUNT(*) AS count")
@@ -45,7 +44,7 @@ class ExpenseRecapController extends Controller
             'from' => $start->toDateString(), 'to' => $end->toDateString(), 'days' => $days,
             'expense' => DecimalMath::add((string) $totals->expense, '0.00'), 'income' => DecimalMath::add((string) $totals->income, '0.00'),
             'net' => DecimalMath::subtract((string) $totals->income, (string) $totals->expense),
-            'count' => $count, 'daily_average' => bcdiv((string) $totals->expense, (string) $days, 2),
+            'count' => $transactions->total(), 'daily_average' => bcdiv((string) $totals->expense, (string) $days, 2),
             'trend' => $trend, 'trend_interval' => $days > 62 ? 'month' : 'day',
             'previous_expense' => $previous, 'categories' => $categories,
             'transactions' => TransactionResource::collection($transactions)->response()->getData(true),
