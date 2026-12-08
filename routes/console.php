@@ -17,6 +17,11 @@ Schedule::command('ocr:cleanup-expired')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping();
 
+Schedule::command('share-target:cleanup')
+    ->dailyAt('02:20')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping();
+
 Schedule::command('gmail:sync')
     ->everyMinute()
     ->timezone('Asia/Jakarta')

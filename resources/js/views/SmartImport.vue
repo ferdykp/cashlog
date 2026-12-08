@@ -46,8 +46,18 @@ let pendingShare = false;
 let readingShare = false;
 let disposed = false;
 let sharedCacheEntry = null;
+let serverShareId = null;
 
 async function consumeSharedFile() {
+    if (serverShareId) {
+        const id = serverShareId;
+        try {
+            await api.delete(`/share-target/${encodeURIComponent(id)}`);
+            serverShareId = null;
+        } catch {
+            // A stale server file is removed by the daily cleanup job.
+        }
+    }
     if (!sharedCacheEntry) return;
     const { cache, fileKey, metaKey } = sharedCacheEntry;
     sharedCacheEntry = null;
@@ -155,6 +165,51 @@ async function readShareMeta(cache, id) {
     }
 }
 
+async function loadServerShared(id) {
+    readingShare = true;
+    try {
+        const response = await fetch(
+            `/share-target/${encodeURIComponent(id)}`,
+            {
+                credentials: "same-origin",
+                cache: "no-store",
+            },
+        );
+        if (!response.ok || !response.headers.has("X-Ledger-Name")) {
+            throw new Error("Shared file is unavailable");
+        }
+
+        const blob = await response.blob();
+        if (disposed || id !== route.query.shareId) return;
+        let name = decodeURIComponent(
+            response.headers.get("X-Ledger-Name") || "shared-proof.jpg",
+        );
+        let mime = blob.type || "image/jpeg";
+        if (!/\.(jpe?g|png|webp)$/i.test(name)) {
+            name +=
+                mime === "image/png"
+                    ? ".png"
+                    : mime === "image/webp"
+                      ? ".webp"
+                      : ".jpg";
+        }
+        if (setFile(new File([blob], name, { type: mime }))) {
+            serverShareId = id;
+            await scan();
+        }
+    } catch (e) {
+        console.error("Gagal membaca file Share Target dari server:", e);
+        error.value =
+            "Bukti yang dibagikan tidak tersedia. Coba bagikan ulang atau pilih gambar secara manual.";
+    } finally {
+        readingShare = false;
+        if (pendingShare && !disposed) {
+            pendingShare = false;
+            void loadShared();
+        }
+    }
+}
+
 async function loadShared() {
     /*
      * Jika OCR sedang berjalan dan ada share baru,
@@ -178,6 +233,24 @@ async function loadShared() {
             : "";
 
     shareDebug.value = null;
+
+    if (shareStatus.value === "server-received") {
+        const id =
+            typeof route.query.shareId === "string" ? route.query.shareId : "";
+        if (id) {
+            await loadServerShared(id);
+        } else {
+            error.value =
+                "Bukti yang dibagikan tidak ditemukan. Coba bagikan ulang.";
+        }
+        return;
+    }
+
+    if (!route.query.shareId && shareStatus.value === "no-file") {
+        error.value =
+            "Ledger berhasil dibuka dari menu Share, tetapi aplikasi sumber tidak mengirim gambar sebagai file.";
+        return;
+    }
 
     if (!("caches" in window)) {
         error.value =

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\GmailAuthController;
 use App\Http\Controllers\GoogleAuthController;
+use App\Http\Controllers\ShareTargetController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -9,6 +10,9 @@ Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->middleware('throttle:20,1');
 Route::get('/auth/gmail/redirect', [GmailAuthController::class, 'redirect'])->middleware('throttle:10,1');
 Route::get('/auth/gmail/callback', [GmailAuthController::class, 'callback'])->middleware('throttle:20,1');
+Route::post('/share-target', [ShareTargetController::class, 'store'])->middleware(['auth:web', 'throttle:10,1']);
+Route::get('/share-target/{id}', [ShareTargetController::class, 'show'])->middleware('auth:web')->whereUuid('id');
+Route::delete('/share-target/{id}', [ShareTargetController::class, 'destroy'])->middleware('auth:web')->whereUuid('id');
 Route::get('/', function () {
     if (Auth::guard('web')->check()) {
         return redirect('/dashboard');
