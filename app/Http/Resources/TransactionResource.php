@@ -30,6 +30,8 @@ class TransactionResource extends JsonResource
             'category' => $this->category ? [
                 'id' => $this->category->id,
                 'name' => $this->category->name,
+                'color' => $this->category->color,
+                'icon' => $this->category->icon,
             ] : null,
             'created_at' => $this->created_at?->toISOString(),
         ];

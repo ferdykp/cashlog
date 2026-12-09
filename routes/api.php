@@ -22,6 +22,7 @@ use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SharedFinancialWorkspaceController;
 use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\TransactionParseController;
 use App\Http\Controllers\Webhooks\GmailPushWebhookController;
 use App\Http\Controllers\Webhooks\WhatsAppWebhookController;
 use App\Http\Controllers\WhatsAppIntegrationController;
@@ -75,6 +76,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('reports/monthly', [TransactionController::class, 'report']);
     Route::get('reports/cash-flow', [TransactionController::class, 'cashFlow']);
     Route::get('reports/net-worth', NetWorthController::class);
+    Route::post('transactions/parse', TransactionParseController::class)->middleware('throttle:30,1');
     Route::get('transactions/export', [TransactionController::class, 'export']);
     Route::apiResource('transactions', TransactionController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
     Route::post('imports/scan', [ImportController::class, 'scan'])->middleware('throttle:20,1');
