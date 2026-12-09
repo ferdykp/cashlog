@@ -5,6 +5,7 @@ namespace App\Services\WhatsApp;
 use App\Models\ConversationSession;
 use App\Models\User;
 use App\Models\WhatsAppConnection;
+use App\Models\WhatsAppMessage;
 use App\Services\AI\GeminiParser;
 use App\Services\QuickAdd\QuickAddParser;
 use App\Services\TransactionService;
@@ -29,6 +30,11 @@ class WhatsAppMessageProcessor
         'batal',
     ];
 
+    /** Hasil AI yang sudah diambil di luar transaksi database (['value' => ?array]). */
+    private ?array $prefetchedAi = null;
+
+    private bool $deferAi = false;
+
     public function __construct(
         private QuickAddParser $parser,
         private GeminiParser $aiParser,
@@ -36,88 +42,132 @@ class WhatsAppMessageProcessor
         private WhatsAppCommandService $commands,
     ) {}
 
-    public function handle(string $phone, string $text): ?string
+    /**
+     * Proses satu pesan masuk. Bila $messageId diberikan, pesan ditandai selesai
+     * di transaksi yang sama dengan perubahan datanya, sehingga pengiriman ulang
+     * webhook tidak pernah memproses pesan dua kali.
+     *
+     * Panggilan AI (bisa sampai belasan detik) tidak pernah dilakukan di dalam
+     * transaksi: bila draf butuh AI, transaksi pertama dibatalkan, AI dipanggil
+     * tanpa lock, lalu pesan diproses ulang memakai hasil itu.
+     */
+    public function handle(string $phone, string $text, ?int $messageId = null): ?string
     {
-        return DB::transaction(function () use ($phone, $text) {
-            $connection = WhatsAppConnection::where(
-                'phone_number',
-                $phone
-            )->where('status', 'connected')->first();
+        $this->prefetchedAi = null;
+        $this->deferAi = true;
 
-            if (preg_match('/^LINK(?:\s|$)/i', trim($text))) {
-                return WhatsAppMessageFormat::message('Hubungkan WhatsApp', 'Nomor ini belum terhubung ke Ledger.', 'Buka *Pengaturan → WhatsApp* di aplikasi, lalu verifikasi nomor dengan kode OTP untuk mulai mencatat transaksi.');
+        try {
+            try {
+                return $this->process($phone, $text, $messageId);
+            } catch (AiLookupRequired $required) {
+                $user = User::findOrFail($required->userId);
+                $this->prefetchedAi = ['value' => $this->aiParser->parse($user, $text)];
+
+                return $this->process($phone, $text, $messageId);
+            }
+        } finally {
+            $this->prefetchedAi = null;
+            $this->deferAi = false;
+        }
+    }
+
+    private function process(string $phone, string $text, ?int $messageId): ?string
+    {
+        return DB::transaction(function () use ($phone, $text, $messageId) {
+            $message = $messageId !== null
+                ? WhatsAppMessage::whereKey($messageId)->lockForUpdate()->firstOrFail()
+                : null;
+            if ($message?->processed_at) {
+                return $message->reply_text;
             }
 
-            // A shared WhatsApp inbox can receive ordinary personal chats too.
-            // Keep unknown senders silent unless they explicitly ask to link.
-            if (! $connection) {
-                return null;
-            }
+            $reply = $this->reply($phone, $text);
+            $message?->update(['processed_at' => now(), 'reply_text' => $reply]);
 
-            $user = User::whereKey($connection->user_id)
-                ->lockForUpdate()
-                ->firstOrFail();
+            return $reply;
+        }, 3);
+    }
 
-            $connection = WhatsAppConnection::whereKey($connection->id)
-                ->where('phone_number', $phone)
-                ->where('status', 'connected')
-                ->lockForUpdate()
-                ->first();
+    private function reply(string $phone, string $text): ?string
+    {
+        $connection = WhatsAppConnection::where(
+            'phone_number',
+            $phone
+        )->where('status', 'connected')->first();
 
-            if (! $connection) {
-                return WhatsAppMessageFormat::message('Koneksi terputus', 'WhatsApp belum terhubung ke Ledger.', 'Verifikasi ulang nomor melalui *Pengaturan → WhatsApp*, lalu coba lagi.');
-            }
+        if (preg_match('/^LINK(?:\s|$)/i', trim($text))) {
+            return WhatsAppMessageFormat::message('Hubungkan WhatsApp', 'Nomor ini belum terhubung ke Ledger.', 'Buka *Pengaturan → WhatsApp* di aplikasi, lalu verifikasi nomor dengan kode OTP untuk mulai mencatat transaksi.');
+        }
 
-            $connection->update([
-                'last_message_at' => now(),
-            ]);
+        // A shared WhatsApp inbox can receive ordinary personal chats too.
+        // Keep unknown senders silent unless they explicitly ask to link.
+        if (! $connection) {
+            return null;
+        }
 
-            $session = ConversationSession::firstOrCreate(
-                ['user_id' => $user->id],
-                ['channel' => 'whatsapp', 'state' => 'idle']
-            );
+        $user = User::whereKey($connection->user_id)
+            ->lockForUpdate()
+            ->firstOrFail();
 
-            $session = ConversationSession::whereKey($session->id)
-                ->lockForUpdate()
-                ->firstOrFail();
+        $connection = WhatsAppConnection::whereKey($connection->id)
+            ->where('phone_number', $phone)
+            ->where('status', 'connected')
+            ->lockForUpdate()
+            ->first();
 
-            if ($session->expires_at?->isPast()) {
-                $this->clear($session);
-            }
+        if (! $connection) {
+            return WhatsAppMessageFormat::message('Koneksi terputus', 'WhatsApp belum terhubung ke Ledger.', 'Verifikasi ulang nomor melalui *Pengaturan → WhatsApp*, lalu coba lagi.');
+        }
 
-            $command = Str::lower(trim($text));
+        $connection->update([
+            'last_message_at' => now(),
+        ]);
 
-            $informationalReply = $this->commands->respond(
-                $user,
-                $command
-            );
+        $session = ConversationSession::firstOrCreate(
+            ['user_id' => $user->id],
+            ['channel' => 'whatsapp', 'state' => 'idle']
+        );
 
-            if ($informationalReply !== null) {
-                return $informationalReply;
-            }
+        $session = ConversationSession::whereKey($session->id)
+            ->lockForUpdate()
+            ->firstOrFail();
 
-            if ($session->state === 'waiting_confirmation') {
-                return $this->confirmation(
-                    $user,
-                    $session,
-                    $command
-                );
-            }
+        if ($session->expires_at?->isPast()) {
+            $this->clear($session);
+        }
 
-            if (in_array(
-                $command,
-                [...self::CONFIRM, ...self::CANCEL],
-                true
-            )) {
-                return WhatsAppMessageFormat::message('Belum ada transaksi untuk dikonfirmasi', 'Tidak ada transaksi yang menunggu konfirmasi saat ini.', 'Kirim transaksi baru, misalnya *makan 35rb gopay*. Ketik *bantuan* untuk melihat contoh lainnya.');
-            }
+        $command = Str::lower(trim($text));
 
-            return $this->draft(
+        $informationalReply = $this->commands->respond(
+            $user,
+            $command
+        );
+
+        if ($informationalReply !== null) {
+            return $informationalReply;
+        }
+
+        if ($session->state === 'waiting_confirmation') {
+            return $this->confirmation(
                 $user,
                 $session,
-                trim($text)
+                $command
             );
-        }, 3);
+        }
+
+        if (in_array(
+            $command,
+            [...self::CONFIRM, ...self::CANCEL],
+            true
+        )) {
+            return WhatsAppMessageFormat::message('Belum ada transaksi untuk dikonfirmasi', 'Tidak ada transaksi yang menunggu konfirmasi saat ini.', 'Kirim transaksi baru, misalnya *makan 35rb gopay*. Ketik *bantuan* untuk melihat contoh lainnya.');
+        }
+
+        return $this->draft(
+            $user,
+            $session,
+            trim($text)
+        );
     }
 
     private function draft(
@@ -464,7 +514,13 @@ class WhatsAppMessageProcessor
         array $draft,
         string $text
     ): array {
-        $ai = $this->aiParser->parse($user, $text);
+        if ($this->prefetchedAi !== null) {
+            $ai = $this->prefetchedAi['value'];
+        } elseif ($this->deferAi) {
+            throw new AiLookupRequired($user->id);
+        } else {
+            $ai = $this->aiParser->parse($user, $text);
+        }
 
         if (! $ai) {
             return $draft;

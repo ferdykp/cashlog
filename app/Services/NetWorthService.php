@@ -8,7 +8,7 @@ use App\Models\AssetTransaction;
 use App\Models\User;
 use App\Support\DecimalMath;
 
-/** A point-in-time view of tracked cash and investment assets, excluding liabilities. */
+/** A point-in-time view of tracked cash and investment assets, minus credit-card debt. */
 class NetWorthService
 {
     public function __construct(private AssetService $assets) {}
@@ -18,6 +18,11 @@ class NetWorthService
         $cash = '0.00';
         foreach (Account::where('user_id', $user->id)->whereIn('type', ['cash', 'bank', 'ewallet'])->get(['balance']) as $account) {
             $cash = DecimalMath::add($cash, (string) $account->balance);
+        }
+
+        $liabilities = '0.00';
+        foreach (Account::where('user_id', $user->id)->where('type', 'credit_card')->where('is_archived', false)->whereNotNull('credit_limit')->get() as $card) {
+            $liabilities = DecimalMath::add($liabilities, (string) $card->creditUsed());
         }
 
         $marketValue = '0.00';
@@ -57,8 +62,10 @@ class NetWorthService
             'investment_in_transit' => $inTransit,
             'investment_total' => $investments,
             'total_assets' => DecimalMath::add($cash, $investments),
+            'liabilities_total' => $liabilities,
+            'net_worth' => DecimalMath::subtract(DecimalMath::add($cash, $investments), $liabilities),
             'unpriced_assets_count' => $unpricedAssets,
-            'valuation_note' => 'Total aset terpantau tidak mengurangi kewajiban. Aset tanpa harga terbaru memakai nilai buku pembelian; setoran RDPU yang sudah dibayar tetapi belum dikonfirmasi dihitung sebagai investasi dalam proses.',
+            'valuation_note' => 'Kekayaan bersih = total aset dikurangi utang kartu kredit (limit dikurangi sisa limit; kartu tanpa limit tidak dihitung). Aset tanpa harga terbaru memakai nilai buku pembelian; setoran RDPU yang sudah dibayar tetapi belum dikonfirmasi dihitung sebagai investasi dalam proses.',
         ];
     }
 }

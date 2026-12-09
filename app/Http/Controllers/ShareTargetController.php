@@ -35,13 +35,18 @@ class ShareTargetController extends Controller
         if ($file->getSize() > 10 * 1024 * 1024) {
             return redirect('/scan?source=share&shareStatus=too-large', 303);
         }
+        // Hanya gambar struk yang diterima; file lain bisa disajikan ulang sebagai HTML/SVG aktif.
+        $mime = (string) $file->getMimeType();
+        if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'], true)) {
+            return redirect('/scan?source=share&shareStatus=parse-error', 303);
+        }
 
         $id = (string) Str::uuid();
         $path = $file->storeAs('share-target', $id, 'private');
         $request->session()->put("share_target.$id", [
             'path' => $path,
             'name' => $file->getClientOriginalName(),
-            'mime' => $file->getMimeType() ?: 'application/octet-stream',
+            'mime' => $mime,
         ]);
 
         return redirect('/scan?'.http_build_query([

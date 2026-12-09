@@ -91,6 +91,11 @@ class SharedFinancialWorkspaceService
 
     public function pendingInvitations(User $user): array
     {
+        // Undangan dicocokkan lewat email, jadi hanya ditampilkan setelah email terbukti milik pengguna.
+        if (! $user->hasVerifiedEmail()) {
+            return [];
+        }
+
         return DB::table('shared_financial_workspace_invitations as i')
             ->join('shared_financial_workspaces as w', 'w.id', '=', 'i.workspace_id')
             ->join('users as u', 'u.id', '=', 'i.invited_by')
@@ -460,14 +465,29 @@ class SharedFinancialWorkspaceService
         DB::transaction(function () use ($user, $workspaceId, $memberId) {
             $this->lockedWorkspace($user, $workspaceId, true);
             abort_if($memberId === $user->id, 422, 'Pemilik tidak dapat mengeluarkan dirinya sendiri.');
-            $membership = DB::table('shared_financial_workspace_members')->where('workspace_id', $workspaceId)->where('user_id', $memberId)->first();
-            abort_unless($membership, 404);
-            $cash = DB::table('shared_financial_workspace_member_cash')->where('workspace_id', $workspaceId)->where('user_id', $memberId)->value('balance') ?? '0.00';
-            $units = DB::table('shared_asset_member_holdings')->join('shared_assets', 'shared_assets.id', '=', 'shared_asset_member_holdings.asset_id')->where('shared_assets.workspace_id', $workspaceId)->where('shared_asset_member_holdings.user_id', $memberId)->where('shared_asset_member_holdings.quantity', '>', 0)->exists();
-            abort_if(DecimalMath::compare((string) $cash, '0.00') > 0 || $units, 409, 'Anggota masih memiliki saldo atau unit aset. Pindahkan atau selesaikan porsinya terlebih dahulu.');
-            DB::table('shared_financial_workspace_members')->where('id', $membership->id)->delete();
-            DB::table('shared_financial_workspace_member_cash')->where('workspace_id', $workspaceId)->where('user_id', $memberId)->delete();
+            $this->detachMember($workspaceId, $memberId);
         }, 3);
+    }
+
+    /** Anggota (bukan pemilik) keluar sendiri dari ruang setelah porsinya selesai. */
+    public function leaveWorkspace(User $user, int $workspaceId): void
+    {
+        DB::transaction(function () use ($user, $workspaceId) {
+            $workspace = $this->lockedWorkspace($user, $workspaceId);
+            abort_if((int) $workspace->owner_user_id === (int) $user->id, 422, 'Pemilik tidak dapat keluar. Hapus ruang ini bila sudah tidak dipakai.');
+            $this->detachMember($workspaceId, $user->id);
+        }, 3);
+    }
+
+    private function detachMember(int $workspaceId, int $memberId): void
+    {
+        $membership = DB::table('shared_financial_workspace_members')->where('workspace_id', $workspaceId)->where('user_id', $memberId)->first();
+        abort_unless($membership, 404);
+        $cash = DB::table('shared_financial_workspace_member_cash')->where('workspace_id', $workspaceId)->where('user_id', $memberId)->value('balance') ?? '0.00';
+        $units = DB::table('shared_asset_member_holdings')->join('shared_assets', 'shared_assets.id', '=', 'shared_asset_member_holdings.asset_id')->where('shared_assets.workspace_id', $workspaceId)->where('shared_asset_member_holdings.user_id', $memberId)->where('shared_asset_member_holdings.quantity', '>', 0)->exists();
+        abort_if(DecimalMath::compare((string) $cash, '0.00') > 0 || $units, 409, 'Anggota masih memiliki saldo atau unit aset. Pindahkan atau selesaikan porsinya terlebih dahulu.');
+        DB::table('shared_financial_workspace_members')->where('id', $membership->id)->delete();
+        DB::table('shared_financial_workspace_member_cash')->where('workspace_id', $workspaceId)->where('user_id', $memberId)->delete();
     }
 
     public function snapshot(User $user, int $workspaceId, bool $includeHistory = true): array
@@ -557,6 +577,7 @@ class SharedFinancialWorkspaceService
     private function joinInvitation(User $user, ?object $invitation): array
     {
         abort_unless($invitation && $invitation->status === 'pending' && $invitation->expires_at > now()->toDateTimeString(), 404, 'Undangan tidak valid atau sudah kedaluwarsa.');
+        abort_unless($user->hasVerifiedEmail(), 403, 'Verifikasi email Anda terlebih dahulu untuk menerima undangan Keuangan Bersama.');
         abort_unless(mb_strtolower($invitation->email) === mb_strtolower($user->email), 403, 'Undangan ini ditujukan ke email yang berbeda.');
         DB::table('shared_financial_workspace_members')->insertOrIgnore([
             'workspace_id' => $invitation->workspace_id, 'user_id' => $user->id, 'role' => 'member', 'joined_at' => now(), 'created_at' => now(), 'updated_at' => now(),

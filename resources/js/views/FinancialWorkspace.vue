@@ -1,4 +1,5 @@
 <script setup>
+import { askConfirm } from "@/composables/useConfirm";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { localDate } from "@/utils/dates";
@@ -6,6 +7,8 @@ import { formatQuantity, formatRupiah } from "@/utils/formatters";
 import AnimatedMoney from "@/components/AnimatedMoney.vue";
 import MoneyInput from "@/components/MoneyInput.vue";
 import AssetSavingConsistency from "@/components/financial/AssetSavingConsistency.vue";
+import AssetSummaryGrid from "@/components/financial/AssetSummaryGrid.vue";
+import GoalSummaryGrid from "@/components/financial/GoalSummaryGrid.vue";
 import { useGoalDetails } from "@/composables/useGoalDetails";
 import {
     addDecimal,
@@ -222,9 +225,6 @@ const selectedAssetUsesManualValue = computed(
         selectedAsset.value &&
         ["rdpu", "deposit"].includes(selectedAsset.value.type) &&
         ["manual", "value_only"].includes(selectedAsset.value.valuation_mode),
-);
-const allAssetBasisKnown = computed(() =>
-    assets.value.every((asset) => asset.cost_basis_known !== false),
 );
 const accountChoices = computed(() =>
     accounts.value
@@ -551,7 +551,7 @@ async function saveMonthlyTarget() {
 async function deleteMonthlyTarget(type) {
     if (
         busy.value ||
-        !window.confirm(
+        !await askConfirm(
             `Hapus target investasi bulanan ${type === "gold" ? "emas" : "RDPU"}?`,
         )
     )
@@ -780,7 +780,7 @@ function editContribution(row) {
 
 async function deleteContribution(row) {
     if (
-        !window.confirm(
+        !await askConfirm(
             `Hapus catatan setoran ${formatRupiah(row.amount)} tanggal ${row.date}? Progres target akan disesuaikan.`,
         )
     )
@@ -876,7 +876,7 @@ function editItem(item) {
 }
 
 async function removeItem(item) {
-    if (!window.confirm(`Hapus rincian “${item.name}”?`)) return;
+    if (!await askConfirm(`Hapus rincian “${item.name}”?`)) return;
     try {
         await api.delete(
             `/api/goals/${selectedGoal.value.id}/items/${item.id}`,
@@ -904,7 +904,7 @@ function editObligation(item, obligation) {
 
 async function removeObligation(item, obligation) {
     if (compareDecimal(obligation.paid_amount || "0.00", "0.00") > 0) return;
-    if (!window.confirm(`Hapus jadwal pembayaran “${obligation.name}”?`))
+    if (!await askConfirm(`Hapus jadwal pembayaran “${obligation.name}”?`))
         return;
     try {
         await api.delete(
@@ -1379,30 +1379,12 @@ onMounted(async () => {
         </div>
 
         <template v-else-if="tab === 'goals'">
-            <section v-if="!selectedGoal" class="goal-summary-grid">
-                <article
-                    class="surface-card goal-summary-card goal-summary-primary"
-                >
-                    <p class="text-xs text-ink-500">Total anggaran target</p>
-                    <p class="mt-2 text-xl font-bold">
-                        <AnimatedMoney :value="totalGoalBudget" />
-                    </p>
-                </article>
-                <article class="surface-card goal-summary-card">
-                    <p class="text-xs text-ink-500">Pendanaan target</p>
-                    <p class="mt-2 text-xl font-bold">
-                        <AnimatedMoney :value="totalGoalFunding" />
-                    </p>
-                    <p class="mt-1 text-xs text-ink-500">
-                        Pembayaran target dan kas/aset yang sudah dialokasikan.
-                    </p>
-                </article>
-                <article class="surface-card goal-summary-card">
-                    <p class="text-xs text-ink-500">Target aktif</p>
-                    <p class="mt-2 text-xl font-bold">{{ goals.length }}</p>
-                </article>
-            </section>
-
+            <GoalSummaryGrid
+                v-if="!selectedGoal"
+                :total-budget="totalGoalBudget"
+                :total-funding="totalGoalFunding"
+                :active-count="goals.length"
+            />
             <section
                 class="goal-planner-layout"
                 :class="selectedGoal ? 'is-detail-view' : 'is-list-view'"
@@ -2473,53 +2455,7 @@ onMounted(async () => {
         </template>
 
         <template v-else>
-            <section v-if="!selectedAsset" class="asset-summary-grid">
-                <article
-                    class="surface-card asset-summary-card asset-summary-primary"
-                >
-                    <p>Nilai aset terestimasi</p>
-                    <b>{{
-                        formatRupiah(
-                            assets.reduce(
-                                (sum, a) =>
-                                    addDecimal(sum, a.estimated_value || 0),
-                                "0.00",
-                            ),
-                        )
-                    }}</b>
-                </article>
-                <article class="surface-card asset-summary-card">
-                    <p>Modal tercatat</p>
-                    <b>{{
-                        allAssetBasisKnown
-                            ? formatRupiah(
-                                  assets.reduce(
-                                      (sum, a) =>
-                                          addDecimal(sum, a.cost_basis || 0),
-                                      "0.00",
-                                  ),
-                              )
-                            : "Sebagian belum diketahui"
-                    }}</b>
-                </article>
-                <article class="surface-card asset-summary-card">
-                    <p>Keuntungan / kerugian belum terealisasi</p>
-                    <b>{{
-                        allAssetBasisKnown
-                            ? formatRupiah(
-                                  assets.reduce(
-                                      (sum, a) =>
-                                          addDecimal(
-                                              sum,
-                                              a.unrealized_profit_loss || 0,
-                                          ),
-                                      "0.00",
-                                  ),
-                              )
-                            : "Belum lengkap"
-                    }}</b>
-                </article>
-            </section>
+            <AssetSummaryGrid v-if="!selectedAsset" :assets="assets" />
             <AssetSavingConsistency
                 v-if="!selectedAsset"
                 v-model="monthlyTargetForm"

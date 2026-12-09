@@ -1,6 +1,7 @@
 <script setup>
 import ToastContainer from "./components/ToastContainer.vue";
 import PwaInstallPrompt from "./components/PwaInstallPrompt.vue";
+import ConfirmDialog from "./components/ConfirmDialog.vue";
 import { useTheme } from "@/composables/useTheme";
 useTheme();
 </script>
@@ -17,5 +18,6 @@ useTheme();
         </router-view>
         <ToastContainer />
         <PwaInstallPrompt />
+        <ConfirmDialog />
     </div>
 </template>

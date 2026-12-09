@@ -6,10 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\WhatsAppMessage;
 use App\Services\WhatsApp\EvolutionProvider;
 use App\Services\WhatsApp\WhatsAppMessageProcessor;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class WhatsAppWebhookController extends Controller
@@ -142,25 +142,19 @@ class WhatsAppWebhookController extends Controller
 
         $processingStarted = microtime(true);
 
-        DB::transaction(function () use ($message, $processor) {
-            $message = WhatsAppMessage::whereKey($message->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($message->processed_at) {
-                return;
-            }
-
-            $reply = $processor->handle(
-                $message->phone_number,
-                $message->body
-            );
-
-            $message->update([
-                'processed_at' => now(),
-                'reply_text' => $reply,
-            ]);
-        }, 3);
+        // Tidak ada transaksi pembungkus: processor membuka transaksi singkat
+        // sendiri dan memanggil AI di luar transaksi. Lock cache mencegah dua
+        // pengiriman ulang webhook yang sama diproses bersamaan.
+        try {
+            Cache::lock('whatsapp:process:'.$message->id, 60)->block(20, function () use ($message, $processor) {
+                if (! $message->fresh()->processed_at) {
+                    $processor->handle($message->phone_number, $message->body, $message->id);
+                }
+            });
+        } catch (LockTimeoutException) {
+            // Pengiriman lain masih memproses pesan ini dan akan mengirim balasannya.
+            return response()->json(['ok' => true, 'processing' => true], 202);
+        }
 
         $processingMs = round(
             (microtime(true) - $processingStarted) * 1000

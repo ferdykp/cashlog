@@ -232,7 +232,44 @@ async function savePreferences() {
 |--------------------------------------------------------------------------
 */
 
+/*
+|--------------------------------------------------------------------------
+| Verifikasi email
+|--------------------------------------------------------------------------
+*/
+
+const isResendingVerification = ref(false);
+
+async function resendVerificationEmail() {
+    if (isResendingVerification.value) return;
+    isResendingVerification.value = true;
+    try {
+        const { data } = await api.post("/api/email/verification-notification");
+        notifyStore.notify({
+            message: data.message || "Tautan verifikasi dikirim.",
+            type: "success",
+        });
+    } catch (err) {
+        notifyStore.notify({
+            message:
+                err.response?.status === 429
+                    ? "Terlalu sering. Tunggu sebentar lalu coba lagi."
+                    : err.response?.data?.message ||
+                      "Email verifikasi belum dapat dikirim.",
+            type: "error",
+        });
+    } finally {
+        isResendingVerification.value = false;
+    }
+}
+
 onMounted(() => {
+    if (route.query.email_verified === "1") {
+        notifyStore.notify({
+            message: "Email berhasil diverifikasi.",
+            type: "success",
+        });
+    }
     if (categories.value.length === 0) {
         categoryStore.fetchCategories();
     }
@@ -318,6 +355,51 @@ async function handleSaveProfile() {
 |--------------------------------------------------------------------------
 */
 
+/*
+|--------------------------------------------------------------------------
+| Hapus akun
+|--------------------------------------------------------------------------
+*/
+
+const isDeleteAccountOpen = ref(false);
+const isDeletingAccount = ref(false);
+const deleteAccountForm = ref({ confirm_email: "", password: "" });
+const deleteAccountErrors = ref({});
+
+function openDeleteAccount() {
+    deleteAccountForm.value = { confirm_email: "", password: "" };
+    deleteAccountErrors.value = {};
+    isDeleteAccountOpen.value = true;
+}
+
+async function handleDeleteAccount() {
+    if (isDeletingAccount.value) return;
+    isDeletingAccount.value = true;
+    deleteAccountErrors.value = {};
+    try {
+        await api.delete("/api/user", { data: deleteAccountForm.value });
+        isDeleteAccountOpen.value = false;
+        authStore.logoutLocal();
+        notifyStore.notify({
+            message: "Akun dan seluruh data Anda telah dihapus.",
+            type: "success",
+        });
+        await router.replace("/login");
+    } catch (err) {
+        if (err.response?.status === 422) {
+            deleteAccountErrors.value = err.response.data.errors || {};
+        } else {
+            notifyStore.notify({
+                message:
+                    err.response?.data?.message || "Akun belum dapat dihapus.",
+                type: "error",
+            });
+        }
+    } finally {
+        isDeletingAccount.value = false;
+    }
+}
+
 async function handleLogout() {
     isLoggingOut.value = true;
 
@@ -359,6 +441,29 @@ async function handleLogout() {
             ><a href="#security">Keamanan &amp; data</a
             ><a href="#preferences">Preferensi</a>
         </nav>
+
+        <section
+            v-if="user && !user.email_verified_at"
+            id="email-verification"
+            class="rounded-2xl border border-amber-200 bg-amber-50 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+            aria-labelledby="email-verification-heading"
+        >
+            <div>
+                <h2 id="email-verification-heading" class="font-semibold text-ink-900">Verifikasi email Anda</h2>
+                <p class="text-sm text-ink-600 mt-1">Kami mengirim tautan verifikasi ke {{ user.email }}. Undangan Keuangan Bersama baru bisa diterima setelah email terverifikasi.</p>
+                <p v-if="route.query.email_verified === 'invalid'" role="alert" class="text-xs text-expense-600 mt-2">Tautan verifikasi tidak valid atau sudah tidak cocok dengan email akun. Kirim ulang tautan baru.</p>
+            </div>
+            <button
+                type="button"
+                :disabled="isResendingVerification"
+                class="shrink-0 min-h-11 px-4 rounded-lg bg-ink-900 text-white text-sm font-semibold flex items-center justify-center gap-2 hover:bg-ink-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                @click="resendVerificationEmail"
+            >
+                <Loader2 v-if="isResendingVerification" class="w-4 h-4 animate-spin" />
+                <Mail v-else class="w-4 h-4" />
+                Kirim ulang tautan
+            </button>
+        </section>
 
         <section
             v-if="!user?.google_linked"
@@ -478,6 +583,7 @@ async function handleLogout() {
                                 class="w-full px-4 h-11 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-xs font-semibold text-ink-900 transition-colors"
                             />
                             <p v-if="user?.google_linked" class="text-xs text-ink-600">Email tidak dapat diubah selama akun Google terhubung agar keduanya tetap sama.</p>
+                            <p v-else class="text-xs text-ink-600">Mengganti email akan meminta verifikasi ulang ke alamat baru.</p>
                         </div>
 
                         <button
@@ -659,6 +765,13 @@ async function handleLogout() {
                             <LogOut v-else class="w-4 h-4" />
 
                             <span>Keluar dari Akun</span>
+                        </button>
+                        <button
+                            type="button"
+                            @click="openDeleteAccount"
+                            class="w-full h-11 mt-3 text-rose-600 font-semibold text-xs rounded-xl hover:bg-rose-50 cursor-pointer"
+                        >
+                            Hapus akun dan semua data
                         </button>
                     </div>
                 </div>
@@ -938,6 +1051,39 @@ async function handleLogout() {
                     </div>
                 </div>
             </div>
+        </div>
+        <div
+            v-if="isDeleteAccountOpen"
+            v-dialog="() => (isDeleteAccountOpen = false)"
+            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+            <form
+                class="w-full max-w-md bg-paper-0 border border-line-200 rounded-3xl p-6 shadow-card space-y-4"
+                aria-labelledby="delete-account-title"
+                @submit.prevent="handleDeleteAccount"
+            >
+                <h2 id="delete-account-title" class="font-display font-bold text-lg text-ink-900">Hapus akun?</h2>
+                <p class="text-sm text-ink-600">
+                    Semua dompet, transaksi, anggaran, target, aset, tagihan, struk, serta koneksi WhatsApp dan Gmail akan dihapus permanen. Izin Gmail juga akan dicabut. Tindakan ini tidak bisa dibatalkan.
+                </p>
+                <div class="space-y-1.5">
+                    <label for="delete-confirm-email" class="block text-[11px] font-bold text-ink-500 uppercase tracking-wider">Ketik email akun ({{ user?.email }})</label>
+                    <input id="delete-confirm-email" v-model="deleteAccountForm.confirm_email" type="email" autocomplete="off" required class="w-full px-4 h-11 border border-line-200 rounded-xl bg-paper-0 focus:border-rose-500 focus:outline-none text-sm text-ink-900" />
+                    <p v-if="deleteAccountErrors.confirm_email" class="text-xs text-expense-600">{{ deleteAccountErrors.confirm_email[0] }}</p>
+                </div>
+                <div class="space-y-1.5">
+                    <label for="delete-password" class="block text-[11px] font-bold text-ink-500 uppercase tracking-wider">Password<span v-if="user?.google_linked" class="normal-case font-medium"> (opsional untuk akun Google)</span></label>
+                    <input id="delete-password" v-model="deleteAccountForm.password" type="password" autocomplete="current-password" :required="!user?.google_linked" class="w-full px-4 h-11 border border-line-200 rounded-xl bg-paper-0 focus:border-rose-500 focus:outline-none text-sm text-ink-900" />
+                    <p v-if="deleteAccountErrors.password" class="text-xs text-expense-600">{{ deleteAccountErrors.password[0] }}</p>
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-2">
+                    <button type="button" class="h-11 bg-base-50 text-ink-600 font-semibold text-sm rounded-xl" @click="isDeleteAccountOpen = false">Batal</button>
+                    <button type="submit" :disabled="isDeletingAccount" class="h-11 bg-expense-600 text-white font-semibold text-sm rounded-xl flex items-center justify-center gap-2 disabled:opacity-50">
+                        <Loader2 v-if="isDeletingAccount" class="w-4 h-4 animate-spin" />
+                        Hapus permanen
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </template>

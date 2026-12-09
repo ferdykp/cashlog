@@ -69,6 +69,13 @@ export const useBudgetStore = defineStore("budget", () => {
         return newBudget;
     }
 
+    // Salin anggaran bulanan dari bulan lain (kategori yang sudah ada dilewati)
+    async function copyBudgets(from, to) {
+        const { data } = await api.post("/api/budgets/copy", { from, to });
+        await fetchBudgets(to);
+        return data;
+    }
+
     // Hapus limit budget
     async function deleteBudget(id) {
         await api.delete(`/api/budgets/${id}`);
@@ -84,6 +91,7 @@ export const useBudgetStore = defineStore("budget", () => {
         totalBudgetPercentage,
         fetchBudgets,
         saveBudget,
+        copyBudgets,
         deleteBudget,
     };
 });

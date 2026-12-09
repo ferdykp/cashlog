@@ -1,4 +1,5 @@
 <script setup>
+import { askConfirm } from "@/composables/useConfirm";
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useRoute } from "vue-router";
 import MoneyInput from "@/components/MoneyInput.vue";
@@ -265,7 +266,7 @@ function resetMappingForm() {
 async function deleteMapping(mapping) {
     const accountName = mapping.account_name || "Akun dihapus";
     if (
-        !window.confirm(
+        !await askConfirm(
             `Hapus pemetaan ${mapping.bank_code.toUpperCase()} → ${accountName}? Transaksi yang sudah dicatat tidak berubah.`,
         )
     ) {
@@ -402,7 +403,7 @@ async function reanalyzeImport(item) {
 
 async function disconnect(connection) {
     if (
-        !window.confirm(
+        !await askConfirm(
             `Putuskan koneksi ${connection.email}? Transaksi yang sudah dicatat tetap tersimpan.`,
         )
     )

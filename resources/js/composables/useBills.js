@@ -4,6 +4,7 @@ import api from "@/lib/axios";
 import { useAccountStore } from "@/stores/account";
 import { localDate } from "@/utils/dates";
 import { useNotificationStore } from "@/stores/notification";
+import { askConfirm } from "@/composables/useConfirm";
 
 export function useBills() {
     const notify = useNotificationStore();
@@ -83,6 +84,7 @@ export function useBills() {
             open.value = false;
             await load(page.value);
             notify.notify({ message });
+            return true;
         } catch (error) {
             notify.notify({
                 message:
@@ -90,6 +92,7 @@ export function useBills() {
                     "Perubahan belum tersimpan. Silakan coba lagi.",
                 type: "error",
             });
+            return false;
         } finally {
             saving.value = false;
         }
@@ -108,14 +111,40 @@ export function useBills() {
             "Tagihan berhasil disimpan.",
         );
     }
+    const paying = ref(null);
+    const payForm = ref({ account_id: "", date: localDate() });
+    const payableAccounts = () =>
+        accounts.value.filter((item) => !item.is_archived);
     function paid(bill) {
-        return mutate(
-            () => api.post(`/api/bills/${bill.id}/paid`),
-            "Tagihan ditandai lunas. Jadwal berikutnya disiapkan untuk tagihan berulang.",
-        );
+        if (saving.value) return;
+        paying.value = bill;
+        payForm.value = {
+            account_id:
+                bill.auto_pay_account_id || payableAccounts()[0]?.id || "",
+            date: localDate(),
+        };
     }
-    function del(bill) {
-        if (confirm(`Hapus tagihan ${bill.name}?`))
+    function closePay() {
+        if (!saving.value) paying.value = null;
+    }
+    async function confirmPaid() {
+        const bill = paying.value;
+        if (!bill) return;
+        const payload = payForm.value.account_id
+            ? { account_id: payForm.value.account_id, date: payForm.value.date }
+            : {};
+        const ok = await mutate(
+            () => api.post(`/api/bills/${bill.id}/paid`, payload),
+            payload.account_id
+                ? "Tagihan lunas dan pengeluarannya tercatat."
+                : "Tagihan ditandai lunas tanpa mencatat transaksi.",
+        );
+        if (!ok) return;
+        if (payload.account_id) accountStore.fetchAccounts();
+        paying.value = null;
+    }
+    async function del(bill) {
+        if (await askConfirm(`Hapus tagihan ${bill.name}?`))
             return mutate(
                 () => api.delete(`/api/bills/${bill.id}`),
                 "Tagihan dihapus.",
@@ -152,6 +181,11 @@ export function useBills() {
         close,
         save,
         paid,
+        paying,
+        payForm,
+        payableAccounts,
+        closePay,
+        confirmPaid,
         del,
         dueLabel,
     };

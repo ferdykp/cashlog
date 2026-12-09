@@ -35,14 +35,14 @@ class TransactionController extends Controller
         return response()->streamDownload(function () use ($request) {
             $stream = fopen('php://output', 'w');
             fwrite($stream, "\xEF\xBB\xBF");
-            fputcsv($stream, ['Tanggal', 'Jenis', 'Akun', 'Akun tujuan', 'Kategori', 'Nominal', 'Catatan'], ',', '"', '');
+            fputcsv($stream, ['Tanggal', 'Jenis', 'Akun', 'Akun tujuan', 'Kategori', 'Nominal', 'Catatan', 'Sumber'], ',', '"', '');
             $safe = static function ($value) {
                 $value = (string) ($value ?? '');
 
                 return preg_match('/^[\s]*[=+@\-]/u', $value) ? "'".$value : $value;
             };
             foreach ($this->transactionService->query($request->user())->lazy(500) as $tx) {
-                fputcsv($stream, array_map($safe, [$tx->date->format('Y-m-d'), $tx->type, $tx->account?->name, $tx->relatedAccount?->name, $tx->category?->name, $tx->amount, $tx->note]), ',', '"', '');
+                fputcsv($stream, array_map($safe, [$tx->date->format('Y-m-d'), $tx->type, $tx->account?->name, $tx->relatedAccount?->name, $tx->category?->name, $tx->amount, $tx->note, Transaction::purposeLabel($tx->financial_purpose)]), ',', '"', '');
             }
             fclose($stream);
         }, 'ledger-transactions.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
@@ -58,7 +58,6 @@ class TransactionController extends Controller
     public function show(Request $request, Transaction $transaction): TransactionResource
     {
         abort_unless($transaction->user_id === $request->user()->id, 403);
-        abort_if($transaction->financial_purpose, 404);
 
         return new TransactionResource($transaction->load(['account', 'relatedAccount', 'category']));
     }

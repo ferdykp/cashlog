@@ -27,7 +27,7 @@ test("login page renders at phone and desktop widths", async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto("/login");
         await expect(page.getByLabel("Alamat Email")).toBeVisible();
-        await page.screenshot({ path: `docs/uiux-next/screenshots/login-${width}.png` });
+        await page.screenshot({ path: `test-results/screenshots/login-${width}.png` });
     }
 });
 

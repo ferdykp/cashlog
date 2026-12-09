@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Category;
 
+use App\Models\Budget;
 use App\Models\Category;
+use App\Models\Transaction;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -31,6 +33,14 @@ class UpdateCategoryRequest extends FormRequest
     public function after(): array
     {
         return [function ($validator) {
+            $category = $this->route('category');
+            if ($this->filled('type') && $this->input('type') !== $category->type) {
+                $ids = Category::descendantIds($this->user()->id, (int) $category->id);
+                $used = Transaction::whereIn('category_id', $ids)->exists() || Budget::whereIn('category_id', $ids)->exists();
+                if ($used || count($ids) > 1) {
+                    $validator->errors()->add('type', 'Tipe kategori tidak dapat diubah karena sudah dipakai di transaksi, anggaran, atau subkategori. Buat kategori baru dengan tipe yang diinginkan.');
+                }
+            }
             $parent = $this->input('parent_id');
             $visited = [$this->route('category')->id];
             while ($parent) {

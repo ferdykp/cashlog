@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Account\AdjustAccountBalanceRequest;
 use App\Http\Requests\Account\StoreAccountRequest;
 use App\Http\Requests\Account\UpdateAccountRequest;
 use App\Http\Resources\AccountResource;
+use App\Http\Resources\TransactionResource;
 use App\Models\Account;
 use App\Services\AccountService;
+use App\Services\TransactionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -52,6 +55,19 @@ class AccountController extends Controller
             'message' => 'Akun berhasil diperbarui.',
             'data' => new AccountResource($updatedAccount),
         ]);
+    }
+
+    public function adjustBalance(AdjustAccountBalanceRequest $request, Account $account, TransactionService $transactions): JsonResponse
+    {
+        $transaction = $transactions->adjustBalance($request->user(), $account, $request->validated());
+
+        return response()->json([
+            'message' => $transaction ? 'Saldo disesuaikan dan tercatat di Aktivitas.' : 'Saldo sudah sesuai; tidak ada perubahan.',
+            'data' => [
+                'account' => new AccountResource($account->fresh()),
+                'transaction' => $transaction ? new TransactionResource($transaction) : null,
+            ],
+        ], $transaction ? 201 : 200);
     }
 
     public function destroy(Request $request, Account $account): JsonResponse

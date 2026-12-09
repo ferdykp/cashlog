@@ -15,7 +15,7 @@ class GoalFundingController extends Controller
     public function all(Request $request, GoalFinancialSummaryService $service)
     {
         $rows = Goal::where('user_id', $request->user()->id)
-            ->with(['items.obligations.payments'])
+            ->with(['items.obligations.payments', 'cashAllocations.account'])
             ->orderByDesc('created_at')
             ->get()
             ->map(fn (Goal $goal) => [

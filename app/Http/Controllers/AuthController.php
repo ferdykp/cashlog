@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
+use App\Http\Resources\UserResource;
 use App\Services\AuthServices;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,20 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Registrasi Berhasil',
             'data' => $result,
+        ], 201);
+    }
+
+    /** Pendaftaran dari SPA: langsung masuk lewat sesi cookie, tanpa bearer token. */
+    public function sessionRegister(RegisterRequest $request): JsonResponse
+    {
+        $user = $this->authService->createUser($request->validated());
+
+        Auth::guard('web')->login($user);
+        $request->session()->regenerate();
+
+        return response()->json([
+            'message' => 'Registrasi Berhasil',
+            'data' => ['user' => new UserResource($user->fresh())],
         ], 201);
     }
 
@@ -56,7 +71,7 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Login Berhasil',
-            'data' => ['user' => $request->user('web')],
+            'data' => ['user' => new UserResource($request->user('web'))],
         ]);
     }
 
@@ -83,7 +98,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return response()->json([
-            'data' => $request->user(),
+            'data' => new UserResource($request->user()),
         ]);
     }
 }

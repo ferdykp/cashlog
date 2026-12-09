@@ -13,7 +13,8 @@ class CategoryService
         return Category::where('user_id', $user->id)
             ->when($type, fn ($query) => $query->where('type', $type))
             ->whereNull('parent_id')
-            ->with('children')
+            ->with(['children' => fn ($query) => $query->withCount(['transactions', 'budgets'])])
+            ->withCount(['transactions', 'budgets'])
             ->orderBy('name', 'asc')
             ->get();
     }
@@ -33,7 +34,7 @@ class CategoryService
     {
         $category->update($data);
 
-        return $category->fresh();
+        return $category->fresh()->loadCount(['transactions', 'budgets']);
     }
 
     public function deleteCategory(Category $category): bool

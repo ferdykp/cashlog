@@ -31,6 +31,7 @@ const form = ref({
     provider: "",
     purpose: "operational",
     balance: 0,
+    credit_limit: "",
     color: "#08796D",
     icon: "building-bank",
 });
@@ -251,6 +252,25 @@ async function handleSubmit() {
                             class="w-full max-w-[280px] font-mono-money font-extrabold text-3xl md:text-4xl text-ink-900 text-center bg-transparent border-none focus:outline-none placeholder:text-ink-300"
                         />
                     </div>
+                </div>
+
+                <div v-if="form.type === 'credit_card'" class="space-y-2">
+                    <label
+                        class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                    >
+                        LIMIT KARTU
+                    </label>
+                    <MoneyInput
+                        v-model="form.credit_limit"
+                        aria-label="Limit kartu kredit"
+                        placeholder="10.000.000"
+                        class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 text-sm font-medium text-ink-900"
+                    />
+                    <p class="text-xs text-ink-500">
+                        Isi saldo awal dengan sisa limit saat ini. Selisih
+                        limit dan sisa limit dihitung sebagai utang di
+                        kekayaan bersih.
+                    </p>
                 </div>
 
                 <!-- Pilih Warna Kartu -->

@@ -1,4 +1,5 @@
 <script setup>
+import { askConfirm } from "@/composables/useConfirm";
 import { computed, onMounted, ref, onUnmounted } from "vue";
 import {
     MessageCircle,
@@ -202,7 +203,7 @@ async function resendOtp() {
 }
 
 async function disconnect() {
-    if (!window.confirm("Putuskan koneksi WhatsApp dari Ledger?")) return;
+    if (!await askConfirm("Putuskan koneksi WhatsApp dari Ledger?")) return;
 
     error.value = "";
     loading.value = true;

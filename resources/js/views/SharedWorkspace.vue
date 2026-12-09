@@ -1,4 +1,5 @@
 <script setup>
+import { askConfirm } from "@/composables/useConfirm";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
@@ -17,10 +18,16 @@ import { localDate } from "@/utils/dates";
 import { formatQuantity, formatRupiah } from "@/utils/formatters";
 import { addDecimal, compareDecimal } from "@/utils/decimal";
 import { useNotificationStore } from "@/stores/notification";
+import { useAuthStore } from "@/stores/auth";
 
 const route = useRoute();
 const router = useRouter();
 const notification = useNotificationStore();
+const authStore = useAuthStore();
+// Undangan dicocokkan lewat email, jadi hanya bisa diterima setelah email diverifikasi.
+const emailUnverified = computed(
+    () => Boolean(authStore.user) && !authStore.user.email_verified_at,
+);
 const loading = ref(true);
 const hasLoadedData = ref(false);
 const busy = ref(false);
@@ -447,7 +454,7 @@ async function sendInvite() {
 async function revokeInvite(invitation) {
     if (
         !workspace.value ||
-        !window.confirm(`Batalkan undangan untuk ${invitation.email}?`)
+        !await askConfirm(`Batalkan undangan untuk ${invitation.email}?`)
     )
         return;
     busy.value = true;
@@ -684,7 +691,7 @@ async function withdraw() {
 async function removeMember(member) {
     if (
         !workspace.value ||
-        !window.confirm(`Keluarkan ${member.name} dari ruang bersama?`)
+        !await askConfirm(`Keluarkan ${member.name} dari ruang bersama?`)
     )
         return;
     busy.value = true;
@@ -701,6 +708,33 @@ async function removeMember(member) {
         fail(
             err,
             "Anggota belum dapat dikeluarkan. Pastikan saldo dan porsi asetnya sudah diselesaikan.",
+        );
+    } finally {
+        busy.value = false;
+    }
+}
+async function leaveWorkspace() {
+    if (
+        !workspace.value ||
+        !await askConfirm(`Keluar dari ruang ${workspace.value.name}?`)
+    )
+        return;
+    busy.value = true;
+    try {
+        await api.delete(
+            `/api/shared-workspaces/${workspace.value.id}/membership`,
+        );
+        workspace.value = null;
+        await router.replace({ path: "/kolaborasi" });
+        await load();
+        notification.notify({
+            message: "Anda telah keluar dari ruang bersama.",
+            type: "success",
+        });
+    } catch (err) {
+        fail(
+            err,
+            "Belum bisa keluar. Tarik saldo dan selesaikan porsi aset Anda terlebih dahulu.",
         );
     } finally {
         busy.value = false;
@@ -776,6 +810,24 @@ watch(
         </section>
 
         <template v-else>
+            <section
+                v-if="emailUnverified"
+                class="surface-card p-5 sm:p-6"
+                role="status"
+            >
+                <h2 class="font-bold">Verifikasi email untuk menerima undangan</h2>
+                <p class="mt-1 text-sm text-ink-500">
+                    Undangan Keuangan Bersama dikirim ke alamat email. Agar
+                    tidak bisa diambil orang lain, undangan baru muncul dan
+                    bisa diterima setelah email
+                    <b>{{ authStore.user.email }}</b> terverifikasi.
+                </p>
+                <router-link
+                    to="/settings#email-verification"
+                    class="secondary-button mt-3 inline-flex"
+                    >Verifikasi di Pengaturan</router-link
+                >
+            </section>
             <section v-if="invitations.length" class="surface-card p-5 sm:p-6">
                 <div class="flex items-start gap-3">
                     <span class="workspace-icon"><UsersRound /></span>
@@ -945,6 +997,15 @@ watch(
                                 </button>
                             </div>
                         </div>
+                        <button
+                            v-if="!workspace.is_owner"
+                            type="button"
+                            class="mt-2 text-xs font-semibold text-expense-600"
+                            :disabled="busy"
+                            @click="leaveWorkspace"
+                        >
+                            Keluar dari ruang ini
+                        </button>
                         <div class="workspace-inline-actions">
                             <button
                                 class="secondary-button"

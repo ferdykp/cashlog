@@ -1,11 +1,13 @@
 <!-- resources/js/views/Account.vue -->
 <script setup>
 import MoneyInput from "@/components/MoneyInput.vue";
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { storeToRefs } from "pinia";
 import { useAccountStore } from "@/stores/account";
 import { useNotificationStore } from "@/stores/notification";
 import { formatRupiah } from "@/utils/formatters";
+import { localDate } from "@/utils/dates";
+import { compareDecimal, subtractDecimal } from "@/utils/decimal";
 import AnimatedMoney from "@/components/AnimatedMoney.vue";
 import AccountCreateModal from "@/views/AccountCreate.vue";
 import {
@@ -16,6 +18,7 @@ import {
     MoreVertical,
     Plus,
     Pencil,
+    Scale,
     Trash2,
     AlertTriangle,
     Loader2,
@@ -38,10 +41,32 @@ const editForm = ref({
     type: "bank",
     provider: "",
     purpose: "operational",
-    balance: 0,
     color: "#08796D",
 });
 const isUpdating = ref(false);
+
+// State Sesuaikan Saldo
+const isAdjustModalOpen = ref(false);
+const adjustAccount = ref(null);
+const adjustForm = ref({
+    target_balance: "",
+    date: localDate(),
+    note: "",
+    idempotency_key: null,
+});
+const isAdjusting = ref(false);
+const adjustDifference = computed(() => {
+    if (!adjustAccount.value || adjustForm.value.target_balance === "") {
+        return "0.00";
+    }
+    return subtractDecimal(
+        String(adjustForm.value.target_balance),
+        String(adjustAccount.value.balance ?? "0"),
+    );
+});
+const adjustDirection = computed(() =>
+    compareDecimal(adjustDifference.value, "0.00"),
+);
 
 // State Delete Modal
 const isDeleteModalOpen = ref(false);
@@ -102,8 +127,61 @@ function providerLabel(provider) {
 // Buka Modal Edit
 function openEditModal(acc) {
     activeDropdownId.value = null;
-    editForm.value = { ...acc };
+    editForm.value = {
+        id: acc.id,
+        name: acc.name,
+        type: acc.type,
+        provider: acc.provider || "",
+        purpose: acc.purpose || "operational",
+        credit_limit: acc.credit_limit || "",
+        color: acc.color || "#08796D",
+    };
     isEditModalOpen.value = true;
+}
+
+// Buka Modal Sesuaikan Saldo
+function openAdjustModal(acc) {
+    activeDropdownId.value = null;
+    adjustAccount.value = acc;
+    adjustForm.value = {
+        target_balance: acc.balance ?? "0",
+        date: localDate(),
+        note: "",
+        idempotency_key: null,
+    };
+    isAdjustModalOpen.value = true;
+}
+
+async function handleAdjust() {
+    if (isAdjusting.value || !adjustAccount.value) return;
+    if (adjustForm.value.target_balance === "") return;
+    isAdjusting.value = true;
+    if (!adjustForm.value.idempotency_key) {
+        adjustForm.value.idempotency_key =
+            window.crypto?.randomUUID?.() ||
+            `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
+    try {
+        const result = await accountStore.adjustBalance(
+            adjustAccount.value.id,
+            {
+                ...adjustForm.value,
+                note: adjustForm.value.note.trim() || null,
+            },
+        );
+        notifyStore.notify({
+            message: result?.message || "Saldo disesuaikan.",
+            type: "success",
+        });
+        isAdjustModalOpen.value = false;
+    } catch (err) {
+        notifyStore.notify({
+            message: err.response?.data?.message || "Gagal menyesuaikan saldo.",
+            type: "error",
+        });
+    } finally {
+        isAdjusting.value = false;
+    }
 }
 
 // Submit Edit
@@ -112,7 +190,9 @@ async function handleUpdate() {
     if (!editForm.value.name.trim()) return;
     isUpdating.value = true;
     try {
-        await accountStore.updateAccount(editForm.value.id, editForm.value);
+        const { id, ...payload } = editForm.value;
+        if (!payload.provider) payload.provider = null;
+        await accountStore.updateAccount(id, payload);
         notifyStore.notify({
             message: "Akun berhasil diperbarui!",
             type: "success",
@@ -306,6 +386,20 @@ async function handleDelete() {
                                     <span>Edit Akun</span>
                                 </button>
 
+                                <!-- Option: Sesuaikan saldo -->
+                                <button
+                                    type="button"
+                                    @click.stop="openAdjustModal(acc)"
+                                    class="w-full px-3 py-2 text-left text-xs font-semibold text-ink-800 hover:text-violet-600 hover:bg-violet-50/80 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer group"
+                                >
+                                    <div
+                                        class="w-6 h-6 rounded-lg bg-base-100 group-hover:bg-violet-100 text-ink-600 group-hover:text-violet-600 flex items-center justify-center transition-colors"
+                                    >
+                                        <Scale class="w-3.5 h-3.5" />
+                                    </div>
+                                    <span>Sesuaikan Saldo</span>
+                                </button>
+
                                 <!-- Option: Delete -->
                                 <button
                                     type="button"
@@ -323,8 +417,12 @@ async function handleDelete() {
                         </div>
                     </div>
 
-                    <span class="wallet-contactless" aria-hidden="true"><i></i><i></i><i></i></span>
-                    <span class="wallet-payment-chip" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                    <span class="wallet-contactless" aria-hidden="true"
+                        ><i></i><i></i><i></i
+                    ></span>
+                    <span class="wallet-payment-chip" aria-hidden="true"
+                        ><i></i><i></i><i></i><i></i
+                    ></span>
 
                     <!-- Saldo Kartu -->
                     <div
@@ -340,6 +438,13 @@ async function handleDelete() {
                         >
                             <AnimatedMoney :value="acc.balance" />
                         </div>
+                        <span
+                            v-if="acc.type === 'credit_card' && acc.credit_used !== null"
+                            class="text-[11px] text-ink-500 block"
+                        >
+                            Terpakai {{ formatRupiah(acc.credit_used) }} dari
+                            limit {{ formatRupiah(acc.credit_limit) }}
+                        </span>
                     </div>
                 </div>
 
@@ -428,6 +533,25 @@ async function handleDelete() {
                         />
                     </div>
 
+                    <label
+                        v-if="editForm.type === 'credit_card'"
+                        class="block space-y-2"
+                    >
+                        <span
+                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            >LIMIT KARTU</span
+                        >
+                        <MoneyInput
+                            v-model="editForm.credit_limit"
+                            aria-label="Limit kartu kredit"
+                            placeholder="10.000.000"
+                            class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 text-sm font-medium text-ink-900"
+                        />
+                        <span class="block text-xs text-ink-500"
+                            >Dipakai untuk menghitung utang kartu di kekayaan
+                            bersih.</span
+                        >
+                    </label>
                     <div
                         v-if="editForm.type !== 'credit_card'"
                         class="space-y-3"
@@ -484,19 +608,13 @@ async function handleDelete() {
                         </select>
                     </div>
 
-                    <div class="space-y-2">
-                        <label
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
-                            >SALDO</label
+                    <p class="text-xs text-ink-500">
+                        Saldo tidak diubah di sini. Pakai menu
+                        <span class="font-semibold text-ink-700"
+                            >Sesuaikan Saldo</span
                         >
-                        <MoneyInput
-                            allow-negative
-                            aria-label="Saldo dompet"
-                            v-model="editForm.balance"
-                            required
-                            class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900"
-                        />
-                    </div>
+                        agar selisihnya tercatat di Aktivitas.
+                    </p>
 
                     <div class="space-y-3">
                         <label
@@ -538,6 +656,155 @@ async function handleDelete() {
                                 class="w-4 h-4 animate-spin"
                             />
                             <span>Simpan Perubahan</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Sesuaikan Saldo -->
+        <div
+            v-if="isAdjustModalOpen"
+            v-dialog="
+                () => {
+                    isAdjustModalOpen = false;
+                }
+            "
+            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+            <div
+                class="w-full max-w-lg bg-paper-0 border border-line-200 rounded-3xl shadow-card overflow-hidden"
+            >
+                <div
+                    class="px-6 py-5 border-b border-line-200 flex items-center justify-between"
+                >
+                    <h2 class="font-display font-bold text-lg text-ink-900">
+                        Sesuaikan Saldo
+                    </h2>
+                    <button
+                        @click="isAdjustModalOpen = false"
+                        class="p-1 text-ink-600 hover:text-ink-900 rounded-full hover:bg-base-50 cursor-pointer"
+                        aria-label="Tutup dialog"
+                    >
+                        <X class="w-5 h-5" />
+                    </button>
+                </div>
+
+                <form @submit.prevent="handleAdjust" class="p-6 space-y-5">
+                    <p class="text-sm text-ink-600">
+                        Saldo
+                        <span class="font-semibold text-ink-900">{{
+                            adjustAccount?.name
+                        }}</span>
+                        saat ini
+                        <span
+                            class="font-mono-money font-semibold text-ink-900"
+                            >{{
+                                formatRupiah(adjustAccount?.balance ?? 0)
+                            }}</span
+                        >. Selisihnya akan dicatat sebagai transaksi penyesuaian
+                        dan tidak dihitung di laporan pemasukan atau
+                        pengeluaran.
+                    </p>
+
+                    <div class="space-y-2">
+                        <label
+                            for="adjust-target-balance"
+                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            >SALDO SEBENARNYA</label
+                        >
+                        <MoneyInput
+                            id="adjust-target-balance"
+                            allow-negative
+                            aria-label="Saldo sebenarnya"
+                            v-model="adjustForm.target_balance"
+                            required
+                            class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900"
+                        />
+                        <p
+                            class="text-xs font-semibold"
+                            :class="
+                                adjustDirection > 0
+                                    ? 'text-violet-600'
+                                    : adjustDirection < 0
+                                      ? 'text-rose-500'
+                                      : 'text-ink-500'
+                            "
+                        >
+                            <template v-if="adjustDirection === 0"
+                                >Tidak ada selisih.</template
+                            >
+                            <template v-else
+                                >Selisih
+                                {{ adjustDirection > 0 ? "+" : "−" }}
+                                {{
+                                    formatRupiah(
+                                        adjustDirection > 0
+                                            ? adjustDifference
+                                            : subtractDecimal(
+                                                  "0",
+                                                  adjustDifference,
+                                              ),
+                                    )
+                                }}</template
+                            >
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="space-y-2">
+                            <label
+                                for="adjust-date"
+                                class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                                >TANGGAL</label
+                            >
+                            <input
+                                id="adjust-date"
+                                v-model="adjustForm.date"
+                                type="date"
+                                :max="localDate()"
+                                required
+                                class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900"
+                            />
+                        </div>
+                        <div class="space-y-2">
+                            <label
+                                for="adjust-note"
+                                class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                                >CATATAN
+                                <span class="normal-case font-medium"
+                                    >(opsional)</span
+                                ></label
+                            >
+                            <input
+                                id="adjust-note"
+                                v-model="adjustForm.note"
+                                type="text"
+                                maxlength="500"
+                                placeholder="Contoh: selisih kas"
+                                class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900"
+                            />
+                        </div>
+                    </div>
+
+                    <div class="pt-2 flex gap-3">
+                        <button
+                            type="button"
+                            @click="isAdjustModalOpen = false"
+                            class="flex-1 h-12 bg-base-50 text-ink-600 font-bold text-sm rounded-2xl cursor-pointer"
+                        >
+                            Batal
+                        </button>
+                        <button
+                            type="submit"
+                            :disabled="isAdjusting || adjustDirection === 0"
+                            class="flex-1 h-12 bg-violet-600 text-white font-bold text-sm rounded-2xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                        >
+                            <Loader2
+                                v-if="isAdjusting"
+                                class="w-4 h-4 animate-spin"
+                            />
+                            <span>Simpan Penyesuaian</span>
                         </button>
                     </div>
                 </form>

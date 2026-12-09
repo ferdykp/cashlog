@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AccountDeletionController;
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BillController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\EmailIntegrationController;
+use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\ExpenseRecapController;
 use App\Http\Controllers\GoalCashAllocationController;
 use App\Http\Controllers\GoalController;
@@ -24,10 +26,12 @@ use App\Http\Controllers\Webhooks\GmailPushWebhookController;
 use App\Http\Controllers\Webhooks\WhatsAppWebhookController;
 use App\Http\Controllers\WhatsAppIntegrationController;
 use App\Http\Controllers\WhatsAppVerificationController;
+use App\Http\Resources\UserResource;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+Route::post('/session/register', [AuthController::class, 'sessionRegister'])->middleware('throttle:5,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/session/login', [AuthController::class, 'sessionLogin'])->middleware('throttle:10,1');
 Route::post('/forgot-password', [PasswordController::class, 'forgot'])->middleware('throttle:5,1');
@@ -56,11 +60,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/integrations/email/{connection}', [EmailIntegrationController::class, 'disconnect']);
     Route::post('/integrations/whatsapp/pairing', [WhatsAppIntegrationController::class, 'pairing'])->middleware('throttle:5,1');
     Route::delete('/integrations/whatsapp', [WhatsAppIntegrationController::class, 'disconnect']);
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'resend'])->middleware('throttle:6,1');
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/session/logout', [AuthController::class, 'sessionLogout']);
-    Route::get('/user', fn (Request $request) => $request->user());
+    Route::get('/user', fn (Request $request) => new UserResource($request->user()));
     Route::post('user/profile', [ProfileController::class, 'update']);
+    Route::delete('user', AccountDeletionController::class)->middleware('throttle:5,1');
     Route::put('user/password', [PasswordController::class, 'change'])->middleware('throttle:5,1');
+    Route::post('accounts/{account}/adjust-balance', [AccountController::class, 'adjustBalance']);
     Route::apiResource('accounts', AccountController::class);
     Route::apiResource('categories', CategoryController::class);
     Route::get('reports/expenses', ExpenseRecapController::class);
@@ -72,6 +79,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('transactions', TransactionController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
     Route::post('imports/scan', [ImportController::class, 'scan'])->middleware('throttle:20,1');
     Route::delete('imports/{transactionImport}/document', [ImportController::class, 'deleteSource']);
+    Route::post('budgets/copy', [BudgetController::class, 'copy']);
     Route::apiResource('budgets', BudgetController::class)->only(['index', 'store', 'destroy']);
     Route::apiResource('bills', BillController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::post('bills/{bill}/paid', [BillController::class, 'markPaid']);
@@ -127,6 +135,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('shared-workspaces/{workspace}/goals/{goal}/allocations', [SharedFinancialWorkspaceController::class, 'allocateGoal']);
     Route::post('shared-workspaces/{workspace}/assets/{asset}/transactions', [SharedFinancialWorkspaceController::class, 'transactAsset']);
     Route::delete('shared-workspaces/{workspace}/members/{member}', [SharedFinancialWorkspaceController::class, 'removeMember']);
+    Route::delete('shared-workspaces/{workspace}/membership', [SharedFinancialWorkspaceController::class, 'leave']);
     Route::get('shared-workspaces/{workspace}', [SharedFinancialWorkspaceController::class, 'show']);
 
     Route::post(

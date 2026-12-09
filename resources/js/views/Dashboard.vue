@@ -9,6 +9,7 @@ import {
     defineAsyncComponent,
 } from "vue";
 import { storeToRefs } from "pinia";
+import OnboardingChecklist from "@/components/OnboardingChecklist.vue";
 import { useAccountStore } from "@/stores/account";
 import { useAuthStore } from "@/stores/auth";
 import { useBudgetStore } from "@/stores/budget";
@@ -54,6 +55,7 @@ import {
     LoaderCircle,
 } from "@lucide/vue";
 import api from "@/lib/axios";
+import { useTheme } from "@/composables/useTheme";
 import { useNotificationStore } from "@/stores/notification";
 
 const accountStore = useAccountStore();
@@ -134,6 +136,14 @@ async function refreshEmailReviewSummary() {
     try {
         const response = await api.get("/api/integrations/email");
         emailReviewSummary.value = response.data?.data || null;
+        // Without a connected mailbox there is nothing to refresh; stop polling.
+        const connected = (emailReviewSummary.value?.connections || []).some(
+            (connection) => connection.status === "connected",
+        );
+        if (!connected && emailReviewTimer) {
+            window.clearInterval(emailReviewTimer);
+            emailReviewTimer = null;
+        }
     } catch {
         // Keep the dashboard usable if email status is temporarily unavailable.
     } finally {
@@ -338,6 +348,7 @@ const hasCashFlowData = computed(
     () => cashFlowIncome.value.some((value) => value > 0) || cashFlowExpense.value.some((value) => value > 0),
 );
 
+const { isDark } = useTheme();
 const cashFlowChartOptions = computed(() => ({
     chart: {
         type: "area",
@@ -347,25 +358,28 @@ const cashFlowChartOptions = computed(() => ({
     },
     dataLabels: { enabled: false },
     stroke: { curve: "smooth", width: 2.5 },
-    colors: ["#0DF2A6", "#FF6B6B"],
+    colors: isDark.value ? ["#0DF2A6", "#FF6B6B"] : ["#08796D", "#B75A4E"],
     fill: { type: "gradient", gradient: { opacityFrom: 0.35, opacityTo: 0 } },
-    grid: { borderColor: "rgba(255,255,255,0.10)", strokeDashArray: 3 },
+    grid: {
+        borderColor: isDark.value ? "rgba(255,255,255,0.10)" : "rgba(16,36,29,0.10)",
+        strokeDashArray: 3,
+    },
     legend: { show: false },
     xaxis: {
         categories: cashFlowMonths.value.map((m) => m.label),
         labels: {
-            style: { fontSize: "11px", fontWeight: 700, colors: "#94A3B8" },
+            style: { fontSize: "11px", fontWeight: 700, colors: isDark.value ? "#94A3B8" : "#5B6B64" },
         },
         axisBorder: { show: false },
         axisTicks: { show: false },
     },
     yaxis: {
         labels: {
-            style: { fontSize: "11px", fontWeight: 600, colors: "#94A3B8" },
+            style: { fontSize: "11px", fontWeight: 600, colors: isDark.value ? "#94A3B8" : "#5B6B64" },
             formatter: (val) => formatRupiah(val),
         },
     },
-    tooltip: { theme: "dark", y: { formatter: (val) => formatRupiah(val) } },
+    tooltip: { theme: isDark.value ? "dark" : "light", y: { formatter: (val) => formatRupiah(val) } },
 }));
 
 function getLastNMonths(n) {
@@ -457,7 +471,7 @@ async function fetchNetWorthData() {
 onMounted(() => {
     void refreshDashboard();
     void refreshEmailReviewSummary();
-    emailReviewTimer = window.setInterval(refreshEmailReviewSummary, 15000);
+    emailReviewTimer = window.setInterval(refreshEmailReviewSummary, 60000);
     window.addEventListener("ledger:data-changed", refreshDashboard);
 
     const loadSection = (element, load) => {
@@ -561,6 +575,8 @@ async function fetchCashFlowData() {
                 <p class="home-subtitle">Hai {{ authStore.user?.name || "" }}, ini yang perlu kamu tahu hari ini.</p>
             </div>
         </header>
+
+        <OnboardingChecklist />
 
         <section v-if="hasEmailConnection" class="home-email-review" :class="{ 'has-pending': emailReviewCount > 0 }" aria-labelledby="email-review-title">
             <div class="home-email-review-main">

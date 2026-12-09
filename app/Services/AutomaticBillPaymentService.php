@@ -5,19 +5,19 @@ namespace App\Services;
 use App\Models\Account;
 use App\Models\Bill;
 use App\Models\BillPayment;
-use App\Models\Category;
 use App\Support\DecimalMath;
+use App\Support\LocalClock;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class AutomaticBillPaymentService
 {
-    public function __construct(private TransactionService $transactions) {}
+    public function __construct(private TransactionService $transactions, private BillService $bills) {}
 
     /** @return array{paid:int,attention:int,skipped:int} */
     public function processDue(?Carbon $today = null): array
     {
-        $today ??= Carbon::now('Asia/Jakarta')->startOfDay();
+        $today ??= Carbon::now(LocalClock::timezone())->startOfDay();
         $stats = ['paid' => 0, 'attention' => 0, 'skipped' => 0];
         $ids = Bill::query()->where('auto_pay_enabled', true)->where('status', 'active')
             ->whereDate('due_date', '<=', $today->toDateString())->orderBy('due_date')->pluck('id');
@@ -50,7 +50,7 @@ class AutomaticBillPaymentService
             }
             $payment ??= new BillPayment(['bill_id' => $bill->id, 'user_id' => $bill->user_id, 'scheduled_for' => $period]);
             $payment->amount = $bill->amount;
-            $payment->attempted_at = now('Asia/Jakarta');
+            $payment->attempted_at = now(LocalClock::timezone());
 
             $account = $bill->auto_pay_account_id
                 ? Account::query()->where('user_id', $bill->user_id)->lockForUpdate()->find($bill->auto_pay_account_id)
@@ -73,10 +73,7 @@ class AutomaticBillPaymentService
                 return 'attention';
             }
 
-            $categoryId = $bill->category
-                ? Category::query()->where('user_id', $bill->user_id)->where('type', 'expense')
-                    ->whereRaw('LOWER(name) = ?', [mb_strtolower(trim($bill->category))])->value('id')
-                : null;
+            $categoryId = $this->bills->categoryIdFor($bill);
             $idempotencyKey = 'bill-payment-'.$bill->id.'-'.$period;
 
             $transaction = $this->transactions->createTransaction($bill->user, [

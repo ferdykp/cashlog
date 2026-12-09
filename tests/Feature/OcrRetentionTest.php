@@ -32,7 +32,7 @@ class OcrRetentionTest extends TestCase
         ]);
     }
 
-    public function test_owner_can_delete_private_source_while_import_metadata_is_retained(): void
+    public function test_owner_can_delete_private_source_and_ocr_results_are_scrubbed(): void
     {
         $owner = User::factory()->create();
         $import = $this->import($owner, now()->addDay()->toDateTimeString(), 'transaction-imports/owner.jpg');
@@ -43,11 +43,12 @@ class OcrRetentionTest extends TestCase
             ->assertJsonPath('data.deleted', true);
 
         Storage::disk('private')->assertMissing($import->file_path);
-        $this->assertDatabaseHas('transaction_imports', [
-            'id' => $import->id,
-            'ocr_raw_text' => 'kept metadata',
-            'file_deleted_at' => $import->fresh()->file_deleted_at->toDateTimeString(),
-        ]);
+        // The import row stays as an audit record, but OCR text and parsed
+        // financial details are scrubbed together with the source document.
+        $fresh = $import->fresh();
+        $this->assertNotNull($fresh->file_deleted_at);
+        $this->assertNull($fresh->ocr_raw_text);
+        $this->assertNull($fresh->parsed_data);
     }
 
     public function test_another_user_cannot_delete_an_import_source(): void
@@ -64,7 +65,7 @@ class OcrRetentionTest extends TestCase
         $this->assertNull($import->fresh()->file_deleted_at);
     }
 
-    public function test_scheduled_cleanup_deletes_only_expired_files_and_keeps_metadata(): void
+    public function test_scheduled_cleanup_deletes_only_expired_files_and_scrubs_their_ocr_results(): void
     {
         $user = User::factory()->create();
         $expired = $this->import($user, now()->subSecond()->toDateTimeString(), 'transaction-imports/expired.jpg');
@@ -72,7 +73,7 @@ class OcrRetentionTest extends TestCase
         $legacy = $this->import($user, null, 'transaction-imports/legacy.jpg');
 
         $this->artisan('ocr:cleanup-expired')
-            ->expectsOutput('Deleted 1 expired OCR source file(s); import records were retained.')
+            ->expectsOutput('Deleted 1 expired OCR source file(s) and scrubbed expired OCR results.')
             ->assertSuccessful();
 
         Storage::disk('private')->assertMissing($expired->file_path);
@@ -81,7 +82,9 @@ class OcrRetentionTest extends TestCase
         $this->assertNotNull($expired->fresh()->file_deleted_at);
         $this->assertNull($current->fresh()->file_deleted_at);
         $this->assertNull($legacy->fresh()->file_deleted_at);
-        $this->assertSame('kept metadata', $expired->fresh()->ocr_raw_text);
+        $this->assertNull($expired->fresh()->ocr_raw_text);
+        $this->assertSame('kept metadata', $current->fresh()->ocr_raw_text);
+        $this->assertSame('kept metadata', $legacy->fresh()->ocr_raw_text);
     }
 
     public function test_cleanup_dry_run_reports_without_deleting_any_source_file(): void
@@ -90,10 +93,11 @@ class OcrRetentionTest extends TestCase
         $import = $this->import($user, now()->subDay()->toDateTimeString(), 'transaction-imports/dry-run.jpg');
 
         $this->artisan('ocr:cleanup-expired --dry-run')
-            ->expectsOutput('1 expired OCR source file(s) would be deleted.')
+            ->expectsOutput('1 expired OCR source file(s) would be deleted; 1 OCR result row(s) would be scrubbed.')
             ->assertSuccessful();
 
         Storage::disk('private')->assertExists($import->file_path);
         $this->assertNull($import->fresh()->file_deleted_at);
+        $this->assertSame('kept metadata', $import->fresh()->ocr_raw_text);
     }
 }

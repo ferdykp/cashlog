@@ -55,10 +55,15 @@ export const useAuthStore = defineStore("auth", () => {
     }
 
     async function register(payload) {
-        const response = await api.post("/api/register", payload);
+        // Daftar dari SPA langsung membuat sesi login (tanpa login ulang).
+        const response = await api.post("/api/session/register", payload);
+        user.value = response.data.data.user;
+        authResolved = true;
+        window.dispatchEvent(new Event("ledger:session-changed"));
 
         notifyStore.notify({
-            message: "Registrasi berhasil! Silahkan Login.",
+            message:
+                "Akun dibuat! Cek email Anda untuk tautan verifikasi.",
             type: "success",
         });
 

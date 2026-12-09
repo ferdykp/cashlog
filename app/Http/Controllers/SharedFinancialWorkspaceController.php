@@ -190,4 +190,11 @@ class SharedFinancialWorkspaceController extends Controller
 
         return response()->json(['message' => 'Anggota berhasil dikeluarkan.']);
     }
+
+    public function leave(Request $request, int $workspace, SharedFinancialWorkspaceService $service)
+    {
+        $service->leaveWorkspace($request->user(), $workspace);
+
+        return response()->json(['message' => 'Anda telah keluar dari ruang bersama.']);
+    }
 }

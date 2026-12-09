@@ -49,7 +49,7 @@ class Budget extends Model
         $endDate = $this->period === 'yearly' ? $startDate->copy()->addYear()->subDay() : $startDate->copy()->endOfMonth();
 
         return DecimalMath::add((string) Transaction::where('user_id', $this->user_id)
-            ->where('category_id', $this->category_id)
+            ->whereIn('category_id', Category::descendantIds($this->user_id, (int) $this->category_id))
             ->where('type', 'expense')
             ->whereNull('financial_purpose')
             ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])

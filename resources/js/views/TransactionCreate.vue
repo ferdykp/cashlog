@@ -7,6 +7,7 @@ import { storeToRefs } from "pinia";
 import { useAccountStore } from "@/stores/account";
 import { useCategoryStore } from "@/stores/category";
 import { useNotificationStore } from "@/stores/notification";
+import { useAuthStore } from "@/stores/auth";
 import MoneyInput from "@/components/MoneyInput.vue";
 import {
     X,
@@ -35,6 +36,37 @@ import { compareDecimal } from "@/utils/decimal";
 
 const router = useRouter();
 const route = useRoute();
+const authStore = useAuthStore();
+
+// Ingat dompet terakhir yang dipakai (per pengguna) agar tidak perlu memilih ulang.
+const lastAccountKey = () => `ledger:last-account:${authStore.user?.id || "anon"}`;
+function preferredAccountId(list) {
+    const active = list.filter((account) => !account.is_archived);
+    const remembered = localStorage.getItem(lastAccountKey());
+    const match = active.find((account) => String(account.id) === remembered);
+    return (match || active[0] || list[0])?.id || "";
+}
+const fieldErrors = ref({});
+const fieldLabels = {
+    amount: "Nominal",
+    account_id: "Sumber dana",
+    to_account_id: "Akun tujuan",
+    category_id: "Kategori",
+    date: "Tanggal",
+    note: "Catatan",
+    type: "Jenis transaksi",
+};
+const fieldErrorList = computed(() =>
+    Object.entries(fieldErrors.value).map(([field, messages]) => ({
+        field,
+        label: fieldLabels[field] || field,
+        message: Array.isArray(messages) ? messages[0] : messages,
+    })),
+);
+let addAnother = false;
+function markAddAnother() {
+    addAnother = true;
+}
 const isEditMode = computed(() => Boolean(route.params.id));
 const accountStore = useAccountStore();
 const categoryStore = useCategoryStore();
@@ -109,7 +141,7 @@ watch(
     accounts,
     (newAccounts) => {
         if (newAccounts.length > 0 && !form.value.account_id) {
-            form.value.account_id = newAccounts[0].id;
+            form.value.account_id = preferredAccountId(newAccounts);
         }
     },
     { immediate: true, deep: true },
@@ -224,7 +256,7 @@ onMounted(async () => {
     await Promise.all(requests);
 
     if (accountStore.accounts.length > 0 && !form.value.account_id) {
-        form.value.account_id = accountStore.accounts[0].id;
+        form.value.account_id = preferredAccountId(accountStore.accounts);
     }
     if (!isEditMode.value) {
         form.value.amount = String(route.query.amount || "");
@@ -366,6 +398,8 @@ async function handleCreateAccount() {
 }
 
 async function handleSubmit() {
+    const again = addAnother && !isEditMode.value;
+    addAnother = false;
     if (isLoading.value) return;
     if (!form.value.amount || compareDecimal(form.value.amount, "0.00") <= 0) {
         notifyStore.notify({
@@ -416,6 +450,7 @@ async function handleSubmit() {
     );
     if (category && category.type !== payload.type) payload.category_id = null;
     isLoading.value = true;
+    fieldErrors.value = {};
     try {
         if (isEditMode.value) {
             await api.put(`/api/transactions/${route.params.id}`, payload);
@@ -429,9 +464,24 @@ async function handleSubmit() {
                 : "Transaksi berhasil dicatat!",
             type: "success",
         });
+        if (!isEditMode.value)
+            localStorage.setItem(lastAccountKey(), String(payload.account_id));
         await accountStore.fetchAccounts();
+        if (again) {
+            // Simpan & catat lagi: pertahankan jenis, dompet, dan tanggal.
+            form.value.amount = "";
+            form.value.note = "";
+            form.value.category_id = null;
+            form.value.goal_obligation_id = null;
+            await nextTick();
+            form.value.idempotency_key = null;
+            document.querySelector(".transaction-amount")?.focus();
+            return;
+        }
         router.push(isEditMode.value ? "/transactions" : "/dashboard");
     } catch (err) {
+        if (err.response?.status === 422 && err.response.data?.errors)
+            fieldErrors.value = err.response.data.errors;
         notifyStore.notify({
             message: err.response?.data?.message || "Gagal mencatat transaksi.",
             type: "error",
@@ -778,8 +828,18 @@ async function handleSubmit() {
                     ></textarea>
                 </div>
 
+                <ul
+                    v-if="fieldErrorList.length"
+                    class="rounded-xl border border-expense-200 bg-expense-50 p-3 text-xs text-expense-700 space-y-1"
+                    role="alert"
+                >
+                    <li v-for="item in fieldErrorList" :key="item.field">
+                        <strong>{{ item.label }}:</strong> {{ item.message }}
+                    </li>
+                </ul>
+
                 <!-- Submit Button -->
-                <div class="pt-2">
+                <div class="pt-2 grid gap-2">
                     <button
                         type="submit"
                         :disabled="isLoading"
@@ -796,6 +856,15 @@ async function handleSubmit() {
                                   ? "Simpan Perubahan"
                                   : "Catat Transaksi"
                         }}</span>
+                    </button>
+                    <button
+                        v-if="!isEditMode"
+                        type="submit"
+                        :disabled="isLoading"
+                        class="secondary-button w-full justify-center"
+                        @click="markAddAnother"
+                    >
+                        Simpan & catat lagi
                     </button>
                 </div>
             </form>

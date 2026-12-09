@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\UserResource;
+use App\Mail\GoogleVerificationCodeMail;
 use App\Models\GoogleOtpChallenge;
 use App\Models\User;
-use App\Mail\GoogleVerificationCodeMail;
+use App\Services\DefaultCategories;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -219,6 +221,7 @@ class GoogleAuthController extends Controller
                     'google_id' => $challenge->google_id,
                 ]);
                 $user->forceFill(['email_verified_at' => now()])->save();
+                app(DefaultCategories::class)->seed($user);
             }
 
             $challenge->forceFill(['consumed_at' => now()])->save();
@@ -226,7 +229,7 @@ class GoogleAuthController extends Controller
             Auth::guard('web')->login($user);
             $request->session()->regenerate();
 
-            return response()->json(['message' => 'Verifikasi berhasil.', 'data' => ['user' => $user->fresh()]]);
+            return response()->json(['message' => 'Verifikasi berhasil.', 'data' => ['user' => new UserResource($user->fresh())]]);
         });
     }
 

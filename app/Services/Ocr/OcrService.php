@@ -129,7 +129,7 @@ class OcrService
             $path,
             'stdout',
             '-l',
-            'eng',
+            (string) config('services.ocr.languages', 'eng'),
             '--oem',
             '1',
             '--psm',

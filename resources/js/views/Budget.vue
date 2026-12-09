@@ -86,6 +86,38 @@ const remainingDaysInMonth = computed(() => {
     return Math.max(0, lastDay - now.getDate());
 });
 
+const isCopying = ref(false);
+function previousMonth(month) {
+    const [year, monthIndex] = month.split("-").map(Number);
+    const date = new Date(year, monthIndex - 2, 1);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+async function copyPreviousMonth() {
+    if (isCopying.value) return;
+    isCopying.value = true;
+    try {
+        const result = await budgetStore.copyBudgets(
+            previousMonth(currentMonth.value),
+            currentMonth.value,
+        );
+        notifyStore.notify({
+            message: result.copied
+                ? result.message
+                : "Bulan lalu belum punya anggaran untuk disalin.",
+            type: result.copied ? "success" : "info",
+        });
+    } catch (error) {
+        notifyStore.notify({
+            message:
+                error.response?.data?.message ||
+                "Anggaran belum bisa disalin. Silakan coba lagi.",
+            type: "error",
+        });
+    } finally {
+        isCopying.value = false;
+    }
+}
+
 onMounted(async () => {
     await Promise.all([
         budgetStore.fetchBudgets(currentMonth.value),
@@ -253,6 +285,18 @@ async function handleDeleteBudget() {
                     <p class="text-sm font-semibold text-ink-600">
                         Belum ada anggaran yang diset untuk bulan ini.
                     </p>
+                    <button
+                        type="button"
+                        class="secondary-button mx-auto"
+                        :disabled="isCopying"
+                        @click="copyPreviousMonth"
+                    >
+                        {{
+                            isCopying
+                                ? "Menyalin..."
+                                : "Salin anggaran bulan lalu"
+                        }}
+                    </button>
                 </div>
             </template>
 

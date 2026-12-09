@@ -91,6 +91,8 @@ return [
     'ocr' => [
         'tesseract_binary' => env('TESSERACT_BINARY', 'tesseract'),
         'timeout' => env('OCR_TIMEOUT', 15),
+        // 'ind+eng' reads Indonesian receipts better; requires the tesseract-ocr-ind language pack.
+        'languages' => env('OCR_LANGUAGES', 'eng'),
         'retention_days' => max(1, (int) env('OCR_RETENTION_DAYS', 30)),
     ],
 

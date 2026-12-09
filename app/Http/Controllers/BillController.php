@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Bill;
 use App\Models\BillPayment;
 use App\Services\BillService;
+use App\Support\LocalClock;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -16,7 +17,7 @@ class BillController extends Controller
     {
         return [
             'name' => 'required|string|max:120',
-            'amount' => 'required|numeric|min:0|decimal:0,2|max:9999999999999.99',
+            'amount' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
             'due_date' => 'required|date_format:Y-m-d',
             'frequency' => 'required|in:once,weekly,monthly,yearly',
             'status' => 'sometimes|required|in:active,paid,paused',
@@ -40,7 +41,7 @@ class BillController extends Controller
             'page' => ['sometimes', 'integer', 'min:1'],
             'today' => ['sometimes', 'date_format:Y-m-d'],
         ]);
-        $today = $data['today'] ?? now()->toDateString();
+        $today = $data['today'] ?? LocalClock::today();
         $active = $request->user()->bills()->where('status', 'active');
         $summary = (clone $active)->selectRaw("COUNT(*) AS active_count, COALESCE(SUM(amount * CASE frequency WHEN 'yearly' THEN 1.0/12 WHEN 'weekly' THEN 52.0/12 WHEN 'monthly' THEN 1 ELSE 0 END), 0) AS monthly_total")->first();
         $overdue = (clone $active)->where('reminder_enabled', true)->whereDate('due_date', '<=', $today)->count();
@@ -95,7 +96,21 @@ class BillController extends Controller
     {
         abort_unless($bill->user_id === $request->user()->id, 403);
         abort_if($bill->auto_pay_enabled, 409, 'Tagihan ini sudah memakai pembayaran otomatis.');
-        $bill = $this->bills->save($request->user(), ['status' => 'paid'], $bill);
+        $data = $request->validate([
+            'account_id' => [
+                'nullable', 'integer',
+                Rule::exists('accounts', 'id')->where(fn ($query) => $query
+                    ->where('user_id', $request->user()->id)
+                    ->where('is_archived', false)),
+            ],
+            'date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.LocalClock::today()],
+        ]);
+        $bill = $this->bills->markPaid(
+            $request->user(),
+            $bill,
+            isset($data['account_id']) ? (int) $data['account_id'] : null,
+            $data['date'] ?? null,
+        );
 
         return response()->json(['data' => $bill]);
     }

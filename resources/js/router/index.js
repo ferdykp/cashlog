@@ -23,6 +23,7 @@ const Bills = () => import("../views/Bills.vue");
 const WhatsAppIntegration = () => import("../views/WhatsAppIntegration.vue");
 const EmailIntegration = () => import("../views/EmailIntegration.vue");
 const SharedWorkspace = () => import("../views/SharedWorkspace.vue");
+const NotFound = () => import("../views/NotFound.vue");
 
 const routes = [
     {
@@ -154,7 +155,7 @@ const routes = [
             },
         ],
     },
-    { path: "/:pathMatch(.*)*", redirect: "/dashboard" },
+    { path: "/:pathMatch(.*)*", name: "not-found", component: NotFound },
 ];
 
 const router = createRouter({

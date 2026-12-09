@@ -7,11 +7,30 @@ use App\Models\Goal;
 use App\Models\GoalAssetAllocation;
 use App\Models\GoalCashAllocation;
 use App\Support\DecimalMath;
+use App\Support\LocalClock;
 use Carbon\Carbon;
 
 class GoalFinancialSummaryService
 {
+    /** @var array<int, array<int, string>> user id => (account id => net allocated cash) */
+    private array $allocatedCache = [];
+
     public function __construct(private AssetService $assets) {}
+
+    /** Net cash allocated to all goals per account, in one aggregate query per user. */
+    private function allocatedByAccount(int $userId): array
+    {
+        if (! isset($this->allocatedCache[$userId])) {
+            $totals = [];
+            foreach (GoalCashAllocation::where('user_id', $userId)->get(['account_id', 'action', 'amount']) as $row) {
+                $delta = $row->action === 'allocate' ? (string) $row->amount : bcmul((string) $row->amount, '-1', 2);
+                $totals[$row->account_id] = DecimalMath::add($totals[$row->account_id] ?? '0.00', $delta);
+            }
+            $this->allocatedCache[$userId] = $totals;
+        }
+
+        return $this->allocatedCache[$userId];
+    }
 
     public function forGoal(Goal $goal): array
     {
@@ -28,7 +47,7 @@ class GoalFinancialSummaryService
             $budget = (string) $goal->target_amount;
         }
 
-        $cashRows = GoalCashAllocation::where('goal_id', $goal->id)->with('account')->get();
+        $cashRows = $goal->cashAllocations;
         $cashByAccount = [];
         foreach ($cashRows as $row) {
             $delta = in_array($row->action, ['allocate'], true) ? (string) $row->amount : bcmul((string) $row->amount, '-1', 2);
@@ -39,12 +58,7 @@ class GoalFinancialSummaryService
         foreach ($cashByAccount as $accountId => &$entry) {
             $goalNominal = DecimalMath::compare($entry['amount'], '0.00') < 0 ? '0.00' : $entry['amount'];
             $account = $cashRows->firstWhere('account_id', $accountId)?->account;
-            $allRows = GoalCashAllocation::where('user_id', $goal->user_id)->where('account_id', $accountId)->get();
-            $allAllocated = '0.00';
-            foreach ($allRows as $row) {
-                $delta = $row->action === 'allocate' ? (string) $row->amount : bcmul((string) $row->amount, '-1', 2);
-                $allAllocated = DecimalMath::add($allAllocated, $delta);
-            }
+            $allAllocated = $this->allocatedByAccount((int) $goal->user_id)[$accountId] ?? '0.00';
             $backing = $account ? (string) $account->balance : '0.00';
             if (DecimalMath::compare($backing, '0.00') < 0) {
                 $backing = '0.00';
@@ -91,7 +105,7 @@ class GoalFinancialSummaryService
         if (DecimalMath::compare($gap, '0.00') < 0) {
             $gap = '0.00';
         }
-        $days = $goal->target_date ? max(0, Carbon::today()->diffInDays($goal->target_date, false)) : null;
+        $days = $goal->target_date ? max(0, Carbon::parse(LocalClock::today())->diffInDays($goal->target_date, false)) : null;
         $months = $days === null ? null : ($days === 0 ? 0 : (int) ceil($days / 30));
         $monthly = null;
         if ($months > 0 && DecimalMath::compare($gap, '0.00') > 0) {
@@ -104,7 +118,7 @@ class GoalFinancialSummaryService
         foreach ($goal->items as $item) {
             foreach ($item->obligations as $obligation) {
                 if ($obligation->due_date && DecimalMath::compare($obligation->remaining_amount, '0.00') > 0) {
-                    $upcoming->push(['id' => $obligation->id, 'item' => $item->name, 'name' => $obligation->name, 'payee' => $obligation->payee, 'amount' => (string) $obligation->amount, 'remaining_amount' => $obligation->remaining_amount, 'due_date' => $obligation->due_date->format('Y-m-d'), 'overdue' => $obligation->due_date->lt(Carbon::today())]);
+                    $upcoming->push(['id' => $obligation->id, 'item' => $item->name, 'name' => $obligation->name, 'payee' => $obligation->payee, 'amount' => (string) $obligation->amount, 'remaining_amount' => $obligation->remaining_amount, 'due_date' => $obligation->due_date->format('Y-m-d'), 'overdue' => $obligation->due_date->lt(Carbon::parse(LocalClock::today()))]);
                 }
             }
         }

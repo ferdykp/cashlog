@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\DecimalMath;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,6 +19,7 @@ class Account extends Model
         'provider',
         'purpose',
         'balance',
+        'credit_limit',
         'color',
         'icon',
         'is_archived',
@@ -25,8 +27,20 @@ class Account extends Model
 
     protected $casts = [
         'balance' => 'decimal:2',
+        'credit_limit' => 'decimal:2',
         'is_archived' => 'boolean',
     ];
+
+    /** Outstanding credit-card debt: limit minus remaining limit, never below zero. */
+    public function creditUsed(): ?string
+    {
+        if ($this->type !== 'credit_card' || $this->credit_limit === null) {
+            return null;
+        }
+        $used = DecimalMath::subtract((string) $this->credit_limit, (string) $this->balance);
+
+        return DecimalMath::compare($used, '0.00') > 0 ? $used : '0.00';
+    }
 
     public function user(): BelongsTo
     {

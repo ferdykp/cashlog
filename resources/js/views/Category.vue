@@ -93,6 +93,17 @@ function openEditModal(cat) {
     isEditModalOpen.value = true;
 }
 
+const categoryInUse = (cat) =>
+    Boolean(
+        cat &&
+            (cat.transactions_count ||
+                cat.budgets_count ||
+                cat.children?.length),
+    );
+const typeLocked = computed(
+    () => isEditModalOpen.value && categoryInUse(selectedCategory.value),
+);
+
 function confirmDelete(cat) {
     selectedCategory.value = cat;
     isDeleteModalOpen.value = true;
@@ -375,6 +386,7 @@ async function handleDelete() {
                         <div class="grid grid-cols-2 gap-2">
                             <button
                                 type="button"
+                                :disabled="typeLocked"
                                 @click="form.type = 'expense'"
                                 class="py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border text-center"
                                 :class="
@@ -387,6 +399,7 @@ async function handleDelete() {
                             </button>
                             <button
                                 type="button"
+                                :disabled="typeLocked"
                                 @click="form.type = 'income'"
                                 class="py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border text-center"
                                 :class="
@@ -398,6 +411,10 @@ async function handleDelete() {
                                 Pemasukan
                             </button>
                         </div>
+                        <p v-if="typeLocked" class="text-xs text-ink-500">
+                            Tipe tidak bisa diubah karena kategori ini sudah
+                            dipakai. Buat kategori baru jika perlu tipe lain.
+                        </p>
                     </div>
 
                     <!-- Color Swatches -->
@@ -482,6 +499,26 @@ async function handleDelete() {
                             selectedCategory?.name
                         }}</span>
                         akan dihapus dari daftar.
+                    </p>
+                    <p
+                        v-if="
+                            selectedCategory?.transactions_count ||
+                            selectedCategory?.budgets_count ||
+                            selectedCategory?.children?.length
+                        "
+                        class="text-xs text-expense-600 mt-2 leading-relaxed"
+                    >
+                        <template v-if="selectedCategory?.transactions_count"
+                            >{{ selectedCategory.transactions_count }}
+                            transaksi akan menjadi tanpa kategori.
+                        </template>
+                        <template v-if="selectedCategory?.budgets_count"
+                            >{{ selectedCategory.budgets_count }} anggaran
+                            untuk kategori ini ikut terhapus.
+                        </template>
+                        <template v-if="selectedCategory?.children?.length"
+                            >Subkategorinya akan menjadi kategori utama.
+                        </template>
                     </p>
                 </div>
                 <div class="grid grid-cols-2 gap-3 pt-2">

@@ -10,6 +10,23 @@ class Transaction extends Model
 {
     use HasFactory;
 
+    /** Selisih saldo yang dicatat saat pengguna menyesuaikan saldo akun secara manual. */
+    public const PURPOSE_BALANCE_ADJUSTMENT = 'balance_adjustment';
+
+    public const PURPOSE_LABELS = [
+        self::PURPOSE_BALANCE_ADJUSTMENT => 'Penyesuaian saldo',
+        'asset_purchase' => 'Beli investasi',
+        'asset_sale' => 'Jual investasi',
+        'asset_refund' => 'Pengembalian dana investasi',
+        'shared_contribution' => 'Setoran ruang bersama',
+        'shared_withdrawal' => 'Penarikan ruang bersama',
+    ];
+
+    public static function purposeLabel(?string $purpose): ?string
+    {
+        return $purpose === null ? null : (self::PURPOSE_LABELS[$purpose] ?? 'Transaksi sistem');
+    }
+
     protected $fillable = [
         'user_id',
         'account_id',

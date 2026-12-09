@@ -27,6 +27,7 @@ class AccountService
             'provider' => $data['provider'] ?? null,
             'purpose' => $data['purpose'] ?? 'operational',
             'balance' => $data['balance'] ?? 0,
+            'credit_limit' => $data['type'] === 'credit_card' ? ($data['credit_limit'] ?? null) : null,
             'color' => $data['color'] ?? '#6C4CF1',
             'icon' => $data['icon'] ?? null,
         ]);
@@ -34,6 +35,9 @@ class AccountService
 
     public function updateAccount(Account $account, array $data): Account
     {
+        if (($data['type'] ?? $account->type) !== 'credit_card') {
+            $data['credit_limit'] = null;
+        }
         $account->update($data);
 
         return $account->fresh();

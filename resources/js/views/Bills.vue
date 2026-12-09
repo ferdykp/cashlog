@@ -30,6 +30,11 @@ const {
     close,
     save,
     paid,
+    paying,
+    payForm,
+    payableAccounts,
+    closePay,
+    confirmPaid,
     del,
     dueLabel,
 } = useBills();
@@ -418,6 +423,79 @@ const {
                     </div>
                     <button :disabled="saving" class="primary-button w-full">
                         {{ editing ? "Simpan perubahan" : "Tambah tagihan" }}
+                    </button>
+                </div>
+            </form>
+        </div>
+        <div
+            v-if="paying"
+            v-dialog="closePay"
+            class="dialog-backdrop fixed inset-0 z-50 bg-black/35 backdrop-blur-sm grid place-items-end sm:place-items-center p-0 sm:p-4"
+            @click="closePay"
+        >
+            <form
+                @submit.prevent="confirmPaid"
+                class="bg-paper-0 w-full sm:max-w-md rounded-t-[28px] sm:rounded-[24px] p-5 md:p-6 shadow-soft"
+                @click.stop
+            >
+                <div class="flex justify-between items-start mb-5">
+                    <div>
+                        <span class="eyebrow">Tandai lunas</span>
+                        <h2 class="text-xl font-extrabold">
+                            {{ paying.name }} ·
+                            {{ formatRupiah(paying.amount) }}
+                        </h2>
+                    </div>
+                    <button
+                        type="button"
+                        @click="closePay"
+                        class="icon-button"
+                        aria-label="Tutup dialog"
+                    >
+                        <X class="w-4 h-4" />
+                    </button>
+                </div>
+                <div class="grid gap-4">
+                    <label class="grid gap-1.5"
+                        ><span class="field-label">Dibayar dari</span
+                        ><select
+                            v-model="payForm.account_id"
+                            class="w-full px-3"
+                            aria-label="Rekening pembayaran"
+                        >
+                            <option
+                                v-for="account in payableAccounts()"
+                                :key="account.id"
+                                :value="account.id"
+                            >
+                                {{ account.name }} ·
+                                {{ formatRupiah(account.balance) }}
+                            </option>
+                            <option value="">
+                                Jangan catat transaksi (sudah dicatat manual)
+                            </option>
+                        </select></label
+                    >
+                    <label v-if="payForm.account_id" class="grid gap-1.5"
+                        ><span class="field-label">Tanggal bayar</span
+                        ><input
+                            v-model="payForm.date"
+                            required
+                            type="date"
+                            class="w-full px-3"
+                    /></label>
+                    <p class="text-xs leading-relaxed text-ink-500">
+                        {{
+                            payForm.account_id
+                                ? "Ledger mencatat pengeluaran ini di Aktivitas dan mengurangi saldo rekening yang dipilih."
+                                : "Status tagihan berubah jadi lunas tanpa mengubah saldo."
+                        }}
+                        <template v-if="paying.frequency !== 'once'">
+                            Tagihan periode berikutnya disiapkan otomatis.
+                        </template>
+                    </p>
+                    <button :disabled="saving" class="primary-button w-full">
+                        <Check class="w-4 h-4" />Tandai lunas
                     </button>
                 </div>
             </form>

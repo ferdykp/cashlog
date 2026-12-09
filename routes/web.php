@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\GmailAuthController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\ShareTargetController;
@@ -20,5 +21,7 @@ Route::get('/', function () {
 
     return view('home');
 });
+Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])
+    ->middleware(['signed', 'throttle:6,1'])->whereNumber('id')->name('verification.verify');
 Route::view('/privacy-policy', 'privacy-policy')->name('privacy-policy');
 Route::view('/{path}', 'app')->where('path', '^(?!api(?:/|$)).*');

@@ -16,6 +16,8 @@ class AccountResource extends JsonResource
             'provider' => $this->provider,
             'purpose' => $this->purpose ?? 'operational',
             'balance' => (string) $this->balance,
+            'credit_limit' => $this->credit_limit === null ? null : (string) $this->credit_limit,
+            'credit_used' => $this->type === 'credit_card' ? $this->resource->creditUsed() : null,
             'color' => $this->color,
             'icon' => $this->icon,
             'is_archived' => (bool) $this->is_archived,

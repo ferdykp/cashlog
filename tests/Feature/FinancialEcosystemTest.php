@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AssetTransaction;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -202,6 +203,8 @@ class FinancialEcosystemTest extends TestCase
 
     public function test_monthly_investment_streak_ignores_opening_holdings_and_tracks_confirmed_purchases(): void
     {
+        // The summary is relative to "now"; pin the clock to the month of the latest purchase.
+        $this->travelTo(Carbon::parse('2026-11-20 10:00:00'));
         $user = User::factory()->create();
         $this->actingAs($user);
         $assetId = $this->postJson('/api/assets', ['type' => 'rdpu', 'name' => 'RDPU rutin'])->assertCreated()->json('data.id');

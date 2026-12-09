@@ -28,6 +28,7 @@ import {
     ChevronLeft,
     ChevronRight,
     List,
+    ExternalLink,
 } from "@lucide/vue";
 import api from "@/lib/axios";
 import { previousMonth } from "@/utils/dates";
@@ -69,6 +70,14 @@ const iconMap = {
     belanja: ShoppingBag,
     pendapatan: Building2,
 };
+
+function transactionLink(tx) {
+    const purpose = tx.financial_purpose || "";
+    if (purpose === "balance_adjustment") return "/accounts";
+    if (purpose.startsWith("asset_")) return "/investasi";
+    if (purpose.startsWith("shared_")) return "/kolaborasi";
+    return `/transactions/${tx.id}/edit`;
+}
 
 function getCategoryIcon(categoryName) {
     if (!categoryName) return Tag;
@@ -202,7 +211,7 @@ const calendarDays = computed(() => {
         const date = `${calendarMonth.value}-${String(day).padStart(2, "0")}`;
         const dayTransactions = transactions.value.filter((tx) => tx.date === date);
         const expense = dayTransactions
-            .filter((tx) => tx.type === "expense")
+            .filter((tx) => tx.type === "expense" && !tx.financial_purpose)
             .reduce((total, tx) => addDecimal(total, tx.amount || "0"), "0");
         cells.push({
             key: date,
@@ -556,7 +565,7 @@ async function handleDelete() {
                 <router-link
                     v-for="tx in selectedDayTransactions"
                     :key="tx.id"
-                    :to="`/transactions/${tx.id}/edit`"
+                    :to="transactionLink(tx)"
                     class="activity-calendar-transaction"
                 >
                     <span class="activity-calendar-transaction-icon" :class="`is-${tx.type}`">
@@ -564,7 +573,7 @@ async function handleDelete() {
                     </span>
                     <span class="activity-calendar-transaction-copy">
                         <strong>{{ tx.note || tx.category?.name || (tx.type === 'transfer' ? 'Transfer antar dompet' : 'Transaksi') }}</strong>
-                        <small>{{ tx.type === 'income' ? 'Pemasukan' : tx.type === 'expense' ? 'Pengeluaran' : 'Transfer' }} · {{ tx.category?.name || tx.account?.name || 'Umum' }}</small>
+                        <small>{{ tx.purpose_label || (tx.type === 'income' ? 'Pemasukan' : tx.type === 'expense' ? 'Pengeluaran' : 'Transfer') }} · {{ tx.category?.name || tx.account?.name || 'Umum' }}</small>
                     </span>
                     <strong class="activity-calendar-transaction-amount" :class="`is-${tx.type}`">{{ tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : '' }} {{ formatRupiah(tx.amount, 0) }}</strong>
                 </router-link>
@@ -693,7 +702,12 @@ async function handleDelete() {
                                             }}
                                         </template>
                                         <template v-else>
-                                            {{ tx.category?.name || "Umum" }} •
+                                            {{
+                                                tx.purpose_label ||
+                                                tx.category?.name ||
+                                                "Umum"
+                                            }}
+                                            •
                                             {{ tx.account?.name || "Dompet" }}
                                         </template>
                                     </p>
@@ -723,6 +737,7 @@ async function handleDelete() {
 
                                 <div class="transaction-actions">
                                     <router-link
+                                        v-if="!tx.financial_purpose"
                                         :to="`/transactions/${tx.id}/edit`"
                                         @click.stop
                                         class="p-1.5 text-ink-400 hover:text-violet-600 rounded-lg hover:bg-violet-50"
@@ -732,6 +747,7 @@ async function handleDelete() {
                                         <Pencil class="w-4 h-4" />
                                     </router-link>
                                     <button
+                                        v-if="!tx.financial_purpose"
                                         type="button"
                                         @click.stop="duplicateTransaction(tx)"
                                         class="p-1.5 text-ink-400 hover:text-violet-600 rounded-lg hover:bg-violet-50"
@@ -740,7 +756,18 @@ async function handleDelete() {
                                     >
                                         <Copy class="w-4 h-4" />
                                     </button>
+                                    <router-link
+                                        v-if="tx.is_locked"
+                                        :to="transactionLink(tx)"
+                                        @click.stop
+                                        class="p-1.5 text-ink-400 hover:text-violet-600 rounded-lg hover:bg-violet-50"
+                                        title="Kelola di halaman asalnya"
+                                        aria-label="Kelola di halaman asalnya"
+                                    >
+                                        <ExternalLink class="w-4 h-4" />
+                                    </router-link>
                                     <button
+                                        v-else
                                         type="button"
                                         @click.stop="openDeleteModal(tx)"
                                         class="p-1.5 text-ink-400 hover:text-rose-500 rounded-lg hover:bg-rose-50"

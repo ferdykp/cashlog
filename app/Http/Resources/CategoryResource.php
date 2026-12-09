@@ -17,6 +17,8 @@ class CategoryResource extends JsonResource
             'color' => $this->color,
             'parent_id' => $this->parent_id,
             'children' => CategoryResource::collection($this->whenLoaded('children')),
+            'transactions_count' => $this->whenCounted('transactions'),
+            'budgets_count' => $this->whenCounted('budgets'),
             'created_at' => $this->created_at?->toISOString(),
         ];
     }

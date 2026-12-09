@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { useTheme } from "@/composables/useTheme";
 import Sidebar from "@/components/Sidebar.vue";
+import PlanHubTabs from "@/components/PlanHubTabs.vue";
 import BrandMark from "@/components/BrandMark.vue";
 import { ChevronRight, Moon, Sun } from "@lucide/vue";
 
@@ -27,6 +28,7 @@ const pageTitle = computed(() => {
         scan: "Pindai bukti",
         bills: "Tagihan rutin",
         "settings.whatsapp": "WhatsApp",
+        "settings.email": "Integrasi email",
     };
     return titles[route.name] || "Keuangan pribadi";
 });
@@ -56,6 +58,7 @@ const pageTitle = computed(() => {
             </header>
             <main id="main-content" class="app-content" tabindex="-1">
                 <div class="app-content-inner">
+                    <PlanHubTabs />
                     <router-view v-slot="{ Component, route }">
                         <transition name="content-page" mode="out-in" appear>
                             <component

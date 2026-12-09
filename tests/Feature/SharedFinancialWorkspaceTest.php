@@ -232,4 +232,19 @@ class SharedFinancialWorkspaceTest extends TestCase
         $this->deleteJson("/api/shared-workspaces/{$workspace['id']}/goals/{$goal['id']}")
             ->assertOk()->assertJsonCount(0, 'data.goals');
     }
+
+    public function test_member_can_leave_once_settled_but_owner_cannot(): void
+    {
+        $owner = User::factory()->create();
+        $partner = User::factory()->create();
+        $this->actingAs($owner);
+        $workspace = $this->postJson('/api/shared-workspaces', ['name' => 'Kos'])->assertCreated()->json('data');
+        $token = $this->postJson("/api/shared-workspaces/{$workspace['id']}/invitations", ['email' => $partner->email])->assertCreated()->json('data.invite_token');
+        $this->actingAs($partner)->postJson('/api/shared-workspaces/invitations/accept', ['token' => $token])->assertOk();
+
+        $this->actingAs($owner)->deleteJson("/api/shared-workspaces/{$workspace['id']}/membership")->assertUnprocessable();
+        $this->actingAs($partner)->deleteJson("/api/shared-workspaces/{$workspace['id']}/membership")->assertOk();
+        $this->getJson("/api/shared-workspaces/{$workspace['id']}")->assertNotFound();
+        $this->actingAs($owner)->getJson("/api/shared-workspaces/{$workspace['id']}")->assertOk()->assertJsonCount(1, 'data.members');
+    }
 }

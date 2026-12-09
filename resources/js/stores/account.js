@@ -125,6 +125,20 @@ export const useAccountStore = defineStore("account", () => {
         return updated;
     }
 
+    // Saldo tidak diedit langsung: backend mencatat selisihnya sebagai transaksi penyesuaian.
+    async function adjustBalance(id, payload) {
+        const response = await api.post(
+            `/api/accounts/${id}/adjust-balance`,
+            payload,
+        );
+        const updated = response.data.data?.account;
+        const index = accounts.value.findIndex((a) => a.id === id);
+        if (updated && index !== -1) {
+            accounts.value[index] = updated;
+        }
+        return response.data;
+    }
+
     async function deleteAccount(id) {
         await api.delete(`/api/accounts/${id}`);
         accounts.value = accounts.value.filter((a) => a.id !== id);
@@ -145,6 +159,7 @@ export const useAccountStore = defineStore("account", () => {
         fetchAllocationSummary,
         addAccount,
         updateAccount,
+        adjustBalance,
         deleteAccount,
     };
 });

@@ -58,8 +58,7 @@ class EmailIntegrationController extends Controller
             ])
             ->map(function (EmailTransactionImport $import) use ($request) {
                 $counterpartyMapping = $import->method === 'transfer' && preg_match('/^\d{4}$/', (string) $import->counterparty_last_four)
-                    ? $import->connection?->mappings->first(fn (EmailAccountMapping $mapping) =>
-                        $mapping->bank_code === $import->counterparty_bank_code
+                    ? $import->connection?->mappings->first(fn (EmailAccountMapping $mapping) => $mapping->bank_code === $import->counterparty_bank_code
                         && $mapping->last_four === $import->counterparty_last_four
                     )
                     : null;

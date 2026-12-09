@@ -22,7 +22,8 @@ Schedule::command('share-target:cleanup')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping();
 
+// With Pub/Sub push, polling is only a safety net; without it, poll more often.
 Schedule::command('gmail:sync')
-    ->everyMinute()
+    ->cron(config('services.gmail.pubsub_topic') ? '*/15 * * * *' : '*/5 * * * *')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping();

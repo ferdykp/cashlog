@@ -13,6 +13,7 @@ use App\Services\WhatsApp\WhatsAppMessageFormat;
 use App\Services\WhatsApp\WhatsAppMessageProcessor;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -31,7 +32,13 @@ class WhatsAppWorkflowTest extends TestCase
     {
         parent::setUp();
         Http::preventStrayRequests();
-        config(['services.evolution.webhook_secret' => 'test-secret', 'services.devflow_ai.key' => null]);
+        // Shared-secret mode is disabled outside APP_ENV=local by default; these tests exercise it explicitly.
+        config([
+            'services.evolution.webhook_secret' => 'test-secret',
+            'services.evolution.webhook_jwt_secret' => null,
+            'services.evolution.webhook_allow_shared_secret' => true,
+            'services.devflow_ai.key' => null,
+        ]);
         $this->user = User::factory()->create();
         // Deliberately create destination first, to catch database-order transfers.
         $this->user->accounts()->create(['name' => 'gopay', 'type' => 'ewallet', 'balance' => 100000]);
@@ -72,6 +79,29 @@ class WhatsAppWorkflowTest extends TestCase
         });
         $this->webhook('outside-transaction', 'bantuan')->assertOk();
         $this->webhook('outside-transaction', 'bantuan')->assertOk();
+    }
+
+    public function test_ai_lookup_runs_outside_database_transactions_and_message_is_processed_once(): void
+    {
+        $level = DB::transactionLevel();
+        $category = $this->user->categories()->create(['name' => 'Transportasi', 'type' => 'expense']);
+        $this->mock(GeminiParser::class, function ($mock) use ($level) {
+            $mock->shouldReceive('parse')->once()->andReturnUsing(function () use ($level) {
+                // No row locks or transaction may be held while the AI provider is thinking.
+                $this->assertSame($level, DB::transactionLevel());
+
+                return ['type' => 'expense', 'amount' => '50000', 'account_name' => 'bca', 'category_name' => 'Transportasi', 'note' => null, 'date' => null];
+            });
+        });
+        $this->mock(EvolutionProvider::class, fn ($mock) => $mock->shouldReceive('sendText')->once()->andReturnTrue());
+
+        $this->webhook('ai-outside-transaction', 'bensim 50rb bcaa')->assertOk();
+        $this->webhook('ai-outside-transaction', 'bensim 50rb bcaa')->assertOk();
+
+        $this->assertSame('waiting_confirmation', ConversationSession::first()->state);
+        $this->assertSame($category->id, ConversationSession::first()->context['category_id']);
+        $this->assertNotNull(WhatsAppMessage::first()->processed_at);
+        $this->assertDatabaseCount('whatsapp_messages', 1);
     }
 
     public function test_concurrent_reply_attempt_is_retryable_and_sends_once(): void
@@ -241,6 +271,9 @@ class WhatsAppWorkflowTest extends TestCase
         config(['services.evolution.webhook_secret' => '']);
         $this->webhook('no-secret', 'bensin 50rb bca')->assertStatus(503);
         config(['services.evolution.webhook_secret' => 'test-secret']);
+        config(['services.evolution.webhook_allow_shared_secret' => false]);
+        $this->webhook('shared-secret-disabled', 'bensin 50rb bca')->assertStatus(503);
+        config(['services.evolution.webhook_allow_shared_secret' => true]);
         $this->webhook('echo', 'bensin 50rb bca', ['fromMe' => true])->assertOk()->assertJsonPath('ignored', true);
         $this->webhook('group', '1', ['remoteJid' => '1234567890@g.us'])->assertOk()->assertJsonPath('ignored', true);
         $this->webhook('', '1')->assertUnprocessable();
@@ -348,8 +381,7 @@ class WhatsAppWorkflowTest extends TestCase
         ]);
         $this->assertSame($category->id, ConversationSession::first()->context['category_id']);
         Http::assertSentCount(1);
-        Http::assertSent(fn (\Illuminate\Http\Client\Request $request) =>
-            $request->url() === config('services.devflow_ai.endpoint')
+        Http::assertSent(fn (Request $request) => $request->url() === config('services.devflow_ai.endpoint')
             && $request->hasHeader('Authorization', 'Bearer test-key')
             && ($request->data()['model'] ?? null) === 'gemini-3.1-flash-lite'
         );

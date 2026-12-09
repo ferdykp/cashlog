@@ -9,6 +9,7 @@ use App\Models\GoalObligation;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\DecimalMath;
+use App\Support\LocalClock;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -18,9 +19,10 @@ class TransactionService
 {
     public function query(User $user, array $filters = []): Builder
     {
+        // Every row that moved an account balance is listed, including investment
+        // and shared-workspace rows, so Aktivitas reconciles with account balances.
         $query = Transaction::with(['account', 'relatedAccount', 'category'])
-            ->where('user_id', $user->id)
-            ->whereNull('financial_purpose');
+            ->where('user_id', $user->id);
 
         if (! empty($filters['month'])) {
             $start = Carbon::createFromFormat('!Y-m', $filters['month'])->startOfMonth();
@@ -43,12 +45,14 @@ class TransactionService
             $query->where('category_id', $filters['category_id']);
         }
         if (! empty($filters['search'])) {
-            $search = trim($filters['search']);
+            // Escape wildcard LIKE agar "%" atau "_" dari pengguna dicari apa adanya.
+            // Karakter escape "!" dipakai karena backslash diperlakukan berbeda oleh MySQL dan SQLite.
+            $search = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], trim($filters['search'])).'%';
             $query->where(function ($q) use ($search) {
-                $q->where('note', 'like', "%{$search}%")
-                    ->orWhereHas('category', fn ($c) => $c->where('name', 'like', "%{$search}%"))
-                    ->orWhereHas('account', fn ($a) => $a->where('name', 'like', "%{$search}%"))
-                    ->orWhereHas('relatedAccount', fn ($a) => $a->where('name', 'like', "%{$search}%"));
+                $q->whereRaw("note LIKE ? ESCAPE '!'", [$search])
+                    ->orWhereHas('category', fn ($c) => $c->whereRaw("name LIKE ? ESCAPE '!'", [$search]))
+                    ->orWhereHas('account', fn ($a) => $a->whereRaw("name LIKE ? ESCAPE '!'", [$search]))
+                    ->orWhereHas('relatedAccount', fn ($a) => $a->whereRaw("name LIKE ? ESCAPE '!'", [$search]));
             });
         }
 
@@ -120,7 +124,8 @@ class TransactionService
         return DB::transaction(function () use ($user, $transaction, $data) {
             $transaction = $user->transactions()->lockForUpdate()->findOrFail($transaction->id);
             abort_if(BillPayment::where('transaction_id', $transaction->id)->exists(), 409, 'Transaksi pembayaran otomatis dikelola dari menu Tagihan agar riwayat saldo tetap konsisten.');
-            abort_if($transaction->financial_purpose, 409, 'Transaksi investasi hanya dapat diubah dari halaman aset.');
+            abort_if($transaction->financial_purpose === Transaction::PURPOSE_BALANCE_ADJUSTMENT, 409, 'Penyesuaian saldo tidak dapat diubah. Hapus lalu buat penyesuaian baru dari halaman Dompet.');
+            abort_if($transaction->financial_purpose, 409, 'Transaksi ini dibuat dari halaman Investasi atau Kolaborasi dan hanya dapat diubah dari sana.');
             $this->lockAccounts($user, [$transaction->account_id, $transaction->related_account_id, $data['account_id'], $data['to_account_id'] ?? null]);
             $oldAccount = $this->lockAccount($user, (int) $transaction->account_id);
             $oldRelated = $transaction->type === 'transfer' && $transaction->related_account_id
@@ -167,7 +172,7 @@ class TransactionService
         DB::transaction(function () use ($user, $transaction) {
             $transaction = $user->transactions()->lockForUpdate()->findOrFail($transaction->id);
             abort_if(BillPayment::where('transaction_id', $transaction->id)->exists(), 409, 'Transaksi pembayaran otomatis dikelola dari menu Tagihan agar riwayat saldo tetap konsisten.');
-            abort_if($transaction->financial_purpose, 409, 'Transaksi investasi hanya dapat dibatalkan dari halaman aset.');
+            abort_if($transaction->financial_purpose && $transaction->financial_purpose !== Transaction::PURPOSE_BALANCE_ADJUSTMENT, 409, 'Transaksi ini dibuat dari halaman Investasi atau Kolaborasi dan hanya dapat dibatalkan dari sana.');
             $this->lockAccounts($user, [$transaction->account_id, $transaction->related_account_id]);
             $account = $this->lockAccount($user, (int) $transaction->account_id);
             $related = $transaction->type === 'transfer' && $transaction->related_account_id
@@ -175,6 +180,55 @@ class TransactionService
             $this->applyBalanceEffect($account, $related, $transaction->type, $transaction->amount, -1);
             $this->restoreGoalAllocation($user, $transaction);
             $transaction->delete();
+        }, 3);
+    }
+
+    /**
+     * Ubah saldo akun ke nilai tertentu dengan mencatat selisihnya sebagai
+     * transaksi penyesuaian, sehingga saldo selalu dapat ditelusuri dari riwayat.
+     * Mengembalikan null bila saldo sudah sama dengan target.
+     */
+    public function adjustBalance(User $user, Account $account, array $data): ?Transaction
+    {
+        abort_unless($account->user_id === $user->id, 403);
+
+        return DB::transaction(function () use ($user, $account, $data) {
+            if (! empty($data['idempotency_key'])) {
+                $existing = Transaction::where('user_id', $user->id)->where('idempotency_key', $data['idempotency_key'])->first();
+                if ($existing) {
+                    abort_unless(
+                        $existing->financial_purpose === Transaction::PURPOSE_BALANCE_ADJUSTMENT
+                            && (int) $existing->account_id === (int) $account->id,
+                        409,
+                        'Kunci permintaan sudah digunakan untuk transaksi berbeda.'
+                    );
+
+                    return $existing->load(['account', 'relatedAccount', 'category']);
+                }
+            }
+
+            $account = $this->lockAccount($user, (int) $account->id);
+            $target = DecimalMath::round((string) $data['target_balance']);
+            $difference = DecimalMath::subtract($target, (string) $account->balance);
+            $comparison = DecimalMath::compare($difference, '0.00');
+            if ($comparison === 0) {
+                return null;
+            }
+
+            $type = $comparison > 0 ? 'income' : 'expense';
+            $amount = $comparison > 0 ? $difference : DecimalMath::multiply($difference, '-1');
+            $this->applyBalanceEffect($account, null, $type, $amount, 1);
+            $note = trim((string) ($data['note'] ?? ''));
+
+            return $user->transactions()->create([
+                'account_id' => $account->id,
+                'type' => $type,
+                'amount' => $amount,
+                'note' => $note === '' ? 'Penyesuaian saldo' : $note,
+                'date' => $data['date'] ?? LocalClock::today(),
+                'financial_purpose' => Transaction::PURPOSE_BALANCE_ADJUSTMENT,
+                'idempotency_key' => $data['idempotency_key'] ?? null,
+            ])->load(['account', 'relatedAccount', 'category']);
         }, 3);
     }
 
@@ -252,7 +306,7 @@ class TransactionService
     public function cashFlow(User $user, int $months = 6): array
     {
         $months = max(1, min($months, 24));
-        $now = now()->startOfMonth();
+        $now = LocalClock::now()->startOfMonth();
 
         $start = $now->copy()->subMonths($months - 1);
         $totals = Transaction::where('user_id', $user->id)

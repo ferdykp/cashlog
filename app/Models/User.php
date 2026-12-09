@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Notifications\ResetPasswordNotification;
+use App\Notifications\VerifyEmailNotification;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable
+class User extends Authenticatable implements MustVerifyEmail
 {
     use HasApiTokens, HasFactory, Notifiable;
 
@@ -26,18 +28,19 @@ class User extends Authenticatable
         return filled($this->google_id);
     }
 
-    public function getAvatarUrlAttribute(): string
+    public function getAvatarUrlAttribute(): ?string
     {
-        if ($this->avatar) {
-            if (filter_var($this->avatar, FILTER_VALIDATE_URL)) {
-                return $this->avatar;
-            }
-
-            return asset('storage/'.$this->avatar);
+        if (! $this->avatar) {
+            // Tanpa avatar, frontend menampilkan inisial; nama tidak dikirim ke layanan pihak ketiga.
+            return null;
         }
 
-        // Fallback Avatar Default (UI Avatars)
-        return 'https://ui-avatars.com/api/?name='.urlencode($this->name).'&background=6C4CF1&color=fff';
+        return filter_var($this->avatar, FILTER_VALIDATE_URL) ? $this->avatar : asset('storage/'.$this->avatar);
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new VerifyEmailNotification);
     }
 
     public function sendPasswordResetNotification($token): void

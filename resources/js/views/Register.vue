@@ -59,7 +59,7 @@ async function handleSubmit() {
 
     try {
         await authStore.register(form.value);
-        await router.push("/login");
+        await router.push("/dashboard");
     } catch (err) {
         if (err.response?.status === 422) {
             errors.value = err.response.data.errors || {};
