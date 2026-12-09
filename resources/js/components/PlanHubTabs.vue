@@ -16,7 +16,6 @@ const visible = computed(() => tabs.some((tab) => isActivePath(route, tab.path))
 
 <template>
     <nav v-if="visible" class="plan-hub lg:hidden" aria-label="Rencana">
-        <p class="plan-hub-title">Rencana kamu</p>
         <div class="seg is-scroll">
             <router-link
                 v-for="tab in tabs"

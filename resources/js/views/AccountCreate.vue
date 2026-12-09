@@ -39,9 +39,9 @@ const form = ref({
 // Pilihan Jenis Akun
 const accountTypes = [
     { id: "bank", label: "Bank", icon: Building2 },
-    { id: "ewallet", label: "E-Wallet", icon: Smartphone },
+    { id: "ewallet", label: "E-wallet", icon: Smartphone },
     { id: "cash", label: "Tunai", icon: Wallet },
-    { id: "credit_card", label: "Kartu Kredit", icon: CreditCard },
+    { id: "credit_card", label: "Kartu", icon: CreditCard },
 ];
 
 // Swatch Warna Cepat
@@ -52,6 +52,11 @@ const colorSwatches = [
     "#536F83",
     "#B75A4E",
     "#6D7284",
+];
+
+const purposes = [
+    { id: "operational", label: "Operasional" },
+    { id: "savings", label: "Tabungan" },
 ];
 
 function selectAccountType(type) {
@@ -114,221 +119,83 @@ async function handleSubmit() {
 </script>
 
 <template>
-    <div class="flex items-center justify-center p-2 sm:p-4 font-body">
-        <!-- Card Modal Wrapper -->
-        <div
-            class="account-create-panel w-full max-w-lg bg-paper-0 border border-line-200 rounded-3xl shadow-card overflow-hidden"
-        >
-            <!-- Header -->
-            <div
-                class="px-6 py-5 border-b border-line-200 flex items-center justify-between"
-            >
-                <h2 class="font-display font-bold text-lg text-ink-900">
-                    Tambah Sumber Dana
-                </h2>
-                <button
-                    type="button"
-                    @click="handleClose"
-                    class="p-1 text-ink-600 hover:text-ink-900 rounded-full hover:bg-base-50 transition-colors cursor-pointer"
-                    aria-label="Tutup dialog"
-                >
-                    <X class="w-5 h-5" />
+    <form class="account-create flex flex-col gap-5" @submit.prevent="handleSubmit">
+        <div class="field">
+            <span>Jenisnya</span>
+            <div class="account-type-grid" role="group" aria-label="Jenis dompet">
+                <button v-for="item in accountTypes" :key="item.id" type="button" class="account-type" :aria-pressed="form.type === item.id" @click="selectAccountType(item.id)">
+                    <component :is="item.icon" aria-hidden="true" />
+                    <span>{{ item.label }}</span>
                 </button>
             </div>
-
-            <!-- Form Content -->
-            <form @submit.prevent="handleSubmit" class="p-6 space-y-6">
-                <!-- Jenis Dompet (Pill Selector) -->
-                <div class="space-y-3">
-                    <label
-                        class="block text-[11px] font-bold text-ink-300 "
-                    >
-                        JENIS DOMPET
-                    </label>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <button
-                            v-for="item in accountTypes"
-                            :key="item.id"
-                            type="button"
-                            @click="selectAccountType(item.id)"
-                            class="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-2xl border text-xs font-semibold transition-all cursor-pointer btn-bounce"
-                            :class="
-                                form.type === item.id
-                                    ? 'border-violet-600 bg-violet-50/60 text-violet-600 ring-2 ring-violet-600/20'
-                                    : 'border-line-200 bg-paper-0 text-ink-600 hover:border-line-300'
-                            "
-                        >
-                            <component :is="item.icon" class="w-5 h-5" />
-                            <span>{{ item.label }}</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div v-if="form.type !== 'credit_card'" class="space-y-3">
-                    <label
-                        class="block text-[11px] font-bold text-ink-300 "
-                    >
-                        FUNGSI AKUN
-                    </label>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button
-                            v-for="item in [
-                                { id: 'operational', label: 'Operasional' },
-                                { id: 'savings', label: 'Tabungan' },
-                            ]"
-                            :key="item.id"
-                            type="button"
-                            class="rounded-xl border px-3 py-3 text-sm font-semibold transition-colors"
-                            :class="
-                                form.purpose === item.id
-                                    ? 'border-primary-600 bg-primary-100 text-primary-700'
-                                    : 'border-line-200 bg-paper-0 text-ink-600'
-                            "
-                            :aria-pressed="form.purpose === item.id"
-                            @click="form.purpose = item.id"
-                        >
-                            {{ item.label }}
-                        </button>
-                    </div>
-                    <p class="text-xs text-ink-500">
-                        Akun tabungan dipisahkan dari kas yang tersedia untuk
-                        kebutuhan harian.
-                    </p>
-                </div>
-
-                <!-- Nama Dompet -->
-                <div class="space-y-2">
-                    <label
-                        class="block text-[11px] font-bold text-ink-300 "
-                    >
-                        NAMA DOMPET / AKUN
-                    </label>
-                    <input
-                        v-model="form.name"
-                        type="text"
-                        required
-                        placeholder="Contoh: BCA Utama, GoPay, Cash"
-                        class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900 transition-colors placeholder:text-ink-300"
-                    />
-                </div>
-
-                <div v-if="form.type !== 'cash'" class="space-y-2">
-                    <label
-                        class="block text-[11px] font-bold text-ink-300 "
-                    >
-                        BANK / PENYEDIA
-                        <span class="normal-case font-medium">(opsional)</span>
-                    </label>
-                    <select
-                        v-model="form.provider"
-                        class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900"
-                    >
-                        <option value="">Belum dipilih</option>
-                        <option value="bca">BCA</option>
-                        <option value="blu">blu</option>
-                        <option value="mandiri">Mandiri</option>
-                        <option value="seabank">SeaBank</option>
-                        <option value="other">Lainnya</option>
-                    </select>
-                    <p class="text-xs text-ink-500">
-                        Nama dompet tetap bebas kamu tentukan.
-                    </p>
-                </div>
-
-                <!-- Saldo Awal (Big Amount Input) -->
-                <div class="text-center space-y-1 py-1">
-                    <p
-                        class="text-[11px] font-bold text-ink-300 "
-                    >
-                        SALDO AWAL
-                    </p>
-                    <div class="currency-input-row justify-center gap-1.5">
-                        <span class="transaction-amount-currency">Rp</span>
-                        <MoneyInput
-                            v-model="formattedBalance"
-                            :show-prefix="false"
-                            aria-label="Saldo awal"
-                            placeholder="0"
-                            class="w-full max-w-[280px] font-mono-money font-extrabold text-3xl md:text-4xl text-ink-900 text-center bg-transparent border-none focus:outline-none placeholder:text-ink-300"
-                        />
-                    </div>
-                </div>
-
-                <div v-if="form.type === 'credit_card'" class="space-y-2">
-                    <label
-                        class="block text-[11px] font-bold text-ink-300 "
-                    >
-                        LIMIT KARTU
-                    </label>
-                    <MoneyInput
-                        v-model="form.credit_limit"
-                        aria-label="Limit kartu kredit"
-                        placeholder="10.000.000"
-                        class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 text-sm font-medium text-ink-900"
-                    />
-                    <p class="text-xs text-ink-500">
-                        Isi saldo awal dengan sisa limit saat ini. Selisih
-                        limit dan sisa limit dihitung sebagai utang di
-                        kekayaan bersih.
-                    </p>
-                </div>
-
-                <!-- Pilih Warna Kartu -->
-                <div class="space-y-3">
-                    <label
-                        class="block text-[11px] font-bold text-ink-300 "
-                    >
-                        WARNA KARTU
-                    </label>
-                    <div class="flex items-center gap-3">
-                        <button
-                            v-for="color in colorSwatches"
-                            :key="color"
-                            type="button"
-                            @click="form.color = color"
-                            class="w-9 h-9 rounded-full flex items-center justify-center transition-transform cursor-pointer btn-bounce"
-                            :style="{ backgroundColor: color }"
-                        >
-                            <Check
-                                v-if="form.color === color"
-                                class="w-5 h-5 text-white"
-                            />
-                        </button>
-
-                        <!-- Custom Color Picker Input -->
-                        <label
-                            class="w-9 h-9 rounded-full border border-line-200 flex items-center justify-center cursor-pointer overflow-hidden relative"
-                        >
-                            <input
-                                v-model="form.color"
-                                type="color"
-                                aria-label="Pilih warna kustom"
-                                class="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                            />
-                            <span class="text-xs font-bold text-ink-600"
-                                >+</span
-                            >
-                        </label>
-                    </div>
-                </div>
-
-                <!-- Submit Button -->
-                <div class="pt-2">
-                    <button
-                        type="submit"
-                        :disabled="isLoading"
-                        class="w-full h-12 bg-accent text-on-accent font-bold text-sm rounded-2xl shadow-violet btn-bounce cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
-                    >
-                        <Loader2
-                            v-if="isLoading"
-                            class="w-5 h-5 animate-spin"
-                        />
-                        <span>{{
-                            isLoading ? "Menyimpan..." : "Simpan Sumber Dana"
-                        }}</span>
-                    </button>
-                </div>
-            </form>
         </div>
-    </div>
+
+        <label class="field">
+            <span>Namanya</span>
+            <input v-model="form.name" type="text" required placeholder="BCA Utama, GoPay, Dompet…" />
+        </label>
+
+        <div class="composer-amount account-create-amount">
+            <span class="field-label">{{ form.type === "credit_card" ? "Sisa limit sekarang" : "Saldo sekarang" }}</span>
+            <div class="flex items-baseline gap-2">
+                <span class="composer-rp">Rp</span>
+                <MoneyInput v-model="formattedBalance" :show-prefix="false" aria-label="Saldo awal" placeholder="0" class="composer-amount-input" />
+            </div>
+        </div>
+
+        <label v-if="form.type === 'credit_card'" class="field">
+            <span>Limit kartu</span>
+            <MoneyInput v-model="form.credit_limit" aria-label="Limit kartu kredit" placeholder="10.000.000" class="money" />
+            <span class="field-hint">Limit dikurangi sisa limit dihitung sebagai utang di Total hartamu.</span>
+        </label>
+
+        <div v-if="form.type !== 'credit_card'" class="field">
+            <span>Fungsinya</span>
+            <div class="seg" role="group" aria-label="Fungsi akun">
+                <button v-for="item in purposes" :key="item.id" type="button" class="seg-item" :aria-pressed="form.purpose === item.id" @click="form.purpose = item.id">{{ item.label }}</button>
+            </div>
+            <span class="field-hint">Tabungan dipisah dari uang jajan harian.</span>
+        </div>
+
+        <label v-if="form.type !== 'cash'" class="field">
+            <span>Bank / penyedia (opsional)</span>
+            <select v-model="form.provider">
+                <option value="">Belum dipilih</option>
+                <option value="bca">BCA</option>
+                <option value="blu">blu</option>
+                <option value="mandiri">Mandiri</option>
+                <option value="seabank">SeaBank</option>
+                <option value="other">Lainnya</option>
+            </select>
+        </label>
+
+        <div class="field">
+            <span>Warna penanda</span>
+            <div class="flex flex-wrap items-center gap-2">
+                <button v-for="color in colorSwatches" :key="color" type="button" class="swatch" :style="{ background: color }" :aria-label="`Warna ${color}`" :aria-pressed="form.color === color" @click="form.color = color">
+                    <Check v-if="form.color === color" aria-hidden="true" />
+                </button>
+                <label class="swatch is-custom" title="Warna lain">
+                    <input v-model="form.color" type="color" aria-label="Pilih warna kustom" />
+                    <span aria-hidden="true">+</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="flex gap-2 pt-1">
+            <button type="button" class="btn btn-secondary flex-1" @click="handleClose">Batal</button>
+            <button type="submit" class="btn btn-primary flex-1" :disabled="isLoading"><Loader2 v-if="isLoading" class="animate-spin" aria-hidden="true" />{{ isLoading ? "Menyimpan…" : "Simpan dompet" }}</button>
+        </div>
+    </form>
 </template>
+
+<style scoped>
+.account-type-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.account-type { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); color: var(--ink-2); font-size: 12px; font-weight: 500; cursor: pointer; transition: border-color 160ms var(--ease), background-color 160ms var(--ease), transform 160ms var(--ease); }
+.account-type svg { width: 20px; height: 20px; }
+.account-type:active { transform: scale(0.96); }
+.account-type[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.account-create-amount { padding: 14px 16px; border-radius: 18px; background: var(--surface-2); }
+.swatch.is-custom { position: relative; display: grid; place-items: center; border: 1px dashed var(--line-strong); background: transparent !important; color: var(--muted); cursor: pointer; overflow: hidden; }
+.swatch.is-custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+</style>

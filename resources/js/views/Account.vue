@@ -10,6 +10,12 @@ import { localDate } from "@/utils/dates";
 import { compareDecimal, subtractDecimal } from "@/utils/decimal";
 import AnimatedMoney from "@/components/AnimatedMoney.vue";
 import AccountCreateModal from "@/views/AccountCreate.vue";
+import PageHeader from "@/components/ui/PageHeader.vue";
+import EmptyState from "@/components/ui/EmptyState.vue";
+import Sheet from "@/components/ui/Sheet.vue";
+import WalletCard from "@/components/ui/WalletCard.vue";
+import { walletCards } from "@/lib/ui";
+import { addDecimal } from "@/utils/decimal";
 import {
     Wallet,
     Building2,
@@ -92,6 +98,18 @@ const colorSwatches = [
 onMounted(async () => {
     await accountStore.fetchAccounts();
 });
+
+const purposes = [
+    { id: "operational", label: "Operasional" },
+    { id: "savings", label: "Tabungan" },
+];
+const cards = computed(() => walletCards(accounts.value.filter((account) => !account.is_archived)));
+const cardDebt = computed(() => accounts.value.filter((a) => a.type === "credit_card" && !a.is_archived).reduce((sum, a) => addDecimal(sum, a.credit_used || "0"), "0.00"));
+function accountNote(card) {
+    const acc = card.account;
+    if (acc.type === "credit_card" && acc.credit_limit != null) return `${card.note} · limit ${formatRupiah(acc.credit_limit, 0)}`;
+    return card.note;
+}
 
 function toggleDropdown(id, event) {
     event.stopPropagation();
@@ -239,630 +257,144 @@ async function handleDelete() {
 </script>
 
 <template>
-    <div
-        class="app-page page-shell space-y-8 font-body"
-        @click="activeDropdownId = null"
-    >
-        <!-- Header Halaman -->
-        <div
-            class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        >
-            <div>
-                <h1
-                    class="font-display text-2xl md:text-3xl font-bold text-ink-900"
-                >
-                    Dompet
-                </h1>
-                <p class="text-ink-600 text-sm mt-1">
-                    Kelola semua dompet dan rekening bank Anda dalam satu
-                    tempat.
-                </p>
-            </div>
+    <div class="app-page accounts-page">
+        <PageHeader title="Dompet" subtitle="Semua rekening, e-wallet, uang tunai, dan kartu kreditmu.">
+            <button type="button" class="btn btn-primary" @click="isCreateModalOpen = true"><Plus aria-hidden="true" />Tambah dompet</button>
+        </PageHeader>
 
-            <div class="text-left sm:text-right">
-                <span
-                    class="text-[11px] font-bold text-ink-300 block"
-                >
-                    TOTAL KAS
-                </span>
-                <span
-                    class="font-mono-money font-extrabold text-2xl md:text-3xl text-violet-600"
-                >
-                    <AnimatedMoney :value="totalBalance" />
-                </span>
+        <section class="card card-lg accounts-hero" aria-label="Ringkasan dompet">
+            <div class="stat">
+                <span class="stat-label">Uang siap pakai</span>
+                <span class="stat-value is-xl money"><AnimatedMoney :value="totalBalance" /></span>
             </div>
+            <div class="accounts-hero-parts">
+                <div class="stat"><span class="stat-label">Dompet aktif</span><span class="stat-value">{{ cards.length }}</span></div>
+                <div v-if="compareDecimal(cardDebt, '0.00') > 0" class="stat"><span class="stat-label">Utang kartu</span><span class="stat-value money money-neg">−{{ formatRupiah(cardDebt, 0) }}</span></div>
+            </div>
+        </section>
+
+        <div v-if="isLoading" class="accounts-grid">
+            <div v-for="i in 3" :key="i" class="skeleton-block" style="height: 172px; border-radius: 26px" />
         </div>
 
-        <!-- Grid Kartu Akun -->
-        <div
-            class="account-card-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-        >
-            <template v-if="isLoading">
-                <div
-                    v-for="i in 3"
-                    :key="i"
-                    class="h-44 bg-paper-0 border border-line-200 rounded-3xl p-6 space-y-4 skeleton-surface"
-                >
-                    <div class="flex items-center justify-between">
-                        <div class="w-10 h-10 rounded-2xl bg-base-100"></div>
-                        <div class="w-4 h-4 bg-base-100 rounded"></div>
-                    </div>
-                    <div class="space-y-2 pt-4">
-                        <div class="w-20 h-3 bg-base-100 rounded"></div>
-                        <div class="w-32 h-6 bg-base-100 rounded"></div>
-                    </div>
+        <div v-else-if="!cards.length" class="card card-lg">
+            <EmptyState art="wallet" title="Belum ada dompet" text="Tambahin rekening, e-wallet, atau uang tunai biar saldonya kelihatan di sini.">
+                <button type="button" class="btn btn-primary btn-sm" @click="isCreateModalOpen = true"><Plus aria-hidden="true" />Tambah dompet pertama</button>
+            </EmptyState>
+        </div>
+
+        <ul v-else class="accounts-grid stagger">
+            <li v-for="card in cards" :key="card.key" class="account-item">
+                <WalletCard :type="card.type" :type-label="card.typeLabel" :name="card.name" :value="card.value" :note="accountNote(card)" :wallet-style="card.style" :position="providerLabel(card.account.provider)" />
+                <div class="account-actions">
+                    <button type="button" class="btn btn-ghost btn-sm" @click="openEditModal(card.account)"><Pencil aria-hidden="true" />Ubah</button>
+                    <button type="button" class="btn btn-ghost btn-sm" @click="openAdjustModal(card.account)"><Scale aria-hidden="true" />Sesuaikan saldo</button>
+                    <button type="button" class="icon-btn is-sm is-danger ml-auto" :aria-label="`Hapus ${card.account.name}`" @click="confirmDelete(card.account)"><Trash2 aria-hidden="true" /></button>
                 </div>
-            </template>
-
-            <template v-else>
-                <!-- Card Akun dengan Aksen Warna Menyatu & Hover Mulus -->
-                <div
-                    v-for="acc in accounts"
-                    :key="acc.id"
-                    class="wallet-card bg-paper-0 border border-line-200 rounded-3xl pt-7 pb-6 px-6 shadow-soft transition-all duration-300 relative flex flex-col justify-between h-44 group"
-                    :style="{ '--wallet-accent': acc.color || '#08796D' }"
-                >
-                    <!-- Header Kartu -->
-                    <div
-                        class="wallet-card-content flex items-start justify-between"
-                    >
-                        <div class="flex items-center gap-3">
-                            <div
-                                class="wallet-card-emblem w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-soft group-hover:scale-105 transition-transform"
-                                :style="{
-                                    backgroundColor: `${acc.color || '#08796D'}18`,
-                                    color: acc.color || '#08796D',
-                                }"
-                            >
-                                <component
-                                    :is="getAccountIcon(acc.type)"
-                                    class="w-5 h-5 stroke-[2.2]"
-                                />
-                            </div>
-                            <div>
-                                <h3
-                                    class="font-display font-bold text-base text-ink-900 group-hover:text-violet-600 transition-colors"
-                                >
-                                    {{ acc.name }}
-                                </h3>
-                                <span
-                                    v-if="acc.type !== 'credit_card'"
-                                    class="account-purpose-badge"
-                                    :class="
-                                        acc.purpose === 'savings'
-                                            ? 'is-savings'
-                                            : 'is-operational'
-                                    "
-                                >
-                                    {{
-                                        acc.purpose === "savings"
-                                            ? "Tabungan"
-                                            : "Operasional"
-                                    }}
-                                </span>
-                                <span
-                                    class="text-xs text-ink-600 capitalize font-medium"
-                                >
-                                    {{ acc.type
-                                    }}<span v-if="providerLabel(acc.provider)">
-                                        ·
-                                        {{ providerLabel(acc.provider) }}</span
-                                    >
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- Action Menu Dropdown (Rombak Total v2.0) -->
-                        <div class="relative">
-                            <!-- Trigger Button -->
-                            <button
-                                type="button"
-                                @click="toggleDropdown(acc.id, $event)"
-                                class="w-8 h-8 flex items-center justify-center text-ink-400 hover:text-ink-900 rounded-full hover:bg-base-100/80 active:scale-95 transition-all duration-150 cursor-pointer"
-                                :class="{
-                                    'bg-base-100 text-ink-900 ring-2 ring-violet-500/20':
-                                        activeDropdownId === acc.id,
-                                }"
-                            >
-                                <MoreVertical class="w-4 h-4" />
-                            </button>
-
-                            <!-- Floating Menu Container -->
-                            <div
-                                v-if="activeDropdownId === acc.id"
-                                class="wallet-action-menu absolute right-0 top-10 w-40 bg-paper-0 border border-line-200 rounded-xl shadow-card p-1.5 z-40 space-y-0.5 animate-in fade-in zoom-in-95 duration-150 origin-top-right"
-                            >
-                                <!-- Option: Edit -->
-                                <button
-                                    type="button"
-                                    @click.stop="openEditModal(acc)"
-                                    class="w-full px-3 py-2 text-left text-xs font-semibold text-ink-800 hover:text-violet-600 hover:bg-violet-50/80 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer group"
-                                >
-                                    <div
-                                        class="w-6 h-6 rounded-lg bg-base-100 group-hover:bg-violet-100 text-ink-600 group-hover:text-violet-600 flex items-center justify-center transition-colors"
-                                    >
-                                        <Pencil class="w-3.5 h-3.5" />
-                                    </div>
-                                    <span>Edit Akun</span>
-                                </button>
-
-                                <!-- Option: Sesuaikan saldo -->
-                                <button
-                                    type="button"
-                                    @click.stop="openAdjustModal(acc)"
-                                    class="w-full px-3 py-2 text-left text-xs font-semibold text-ink-800 hover:text-violet-600 hover:bg-violet-50/80 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer group"
-                                >
-                                    <div
-                                        class="w-6 h-6 rounded-lg bg-base-100 group-hover:bg-violet-100 text-ink-600 group-hover:text-violet-600 flex items-center justify-center transition-colors"
-                                    >
-                                        <Scale class="w-3.5 h-3.5" />
-                                    </div>
-                                    <span>Sesuaikan Saldo</span>
-                                </button>
-
-                                <!-- Option: Delete -->
-                                <button
-                                    type="button"
-                                    @click.stop="confirmDelete(acc)"
-                                    class="w-full px-3 py-2 text-left text-xs font-semibold text-expense-600 hover:text-expense-700 hover:bg-expense-50 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer group"
-                                >
-                                    <div
-                                        class="w-6 h-6 rounded-lg bg-expense-100/60 group-hover:bg-expense-100 text-expense-600 flex items-center justify-center transition-colors"
-                                    >
-                                        <Trash2 class="w-3.5 h-3.5" />
-                                    </div>
-                                    <span>Hapus Akun</span>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <span class="wallet-contactless" aria-hidden="true"
-                        ><i></i><i></i><i></i
-                    ></span>
-                    <span class="wallet-payment-chip" aria-hidden="true"
-                        ><i></i><i></i><i></i><i></i
-                    ></span>
-
-                    <!-- Saldo Kartu -->
-                    <div
-                        class="wallet-card-content wallet-card-balance space-y-1"
-                    >
-                        <span
-                            class="text-[10px] font-bold text-ink-300 block"
-                        >
-                            {{ getBalanceLabel(acc.type) }}
-                        </span>
-                        <div
-                            class="font-mono-money font-extrabold text-xl md:text-2xl text-ink-900 group-hover:text-violet-600 transition-colors"
-                        >
-                            <AnimatedMoney :value="acc.balance" />
-                        </div>
-                        <span
-                            v-if="acc.type === 'credit_card' && acc.credit_used !== null"
-                            class="text-[11px] text-ink-500 block"
-                        >
-                            Terpakai {{ formatRupiah(acc.credit_used) }} dari
-                            limit {{ formatRupiah(acc.credit_limit) }}
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Dashed Card Tambah Akun -->
-                <button
-                    type="button"
-                    @click="isCreateModalOpen = true"
-                    class="wallet-add-card h-44 border-2 border-dashed border-line-300 hover:border-violet-600 bg-base-50/50 hover:bg-violet-50/30 rounded-3xl p-6 flex flex-col items-center justify-center gap-3 transition-all duration-300 cursor-pointer group btn-bounce"
-                >
-                    <div
-                        class="w-12 h-12 rounded-full bg-paper-0 border border-line-200 group-hover:border-violet-200 group-hover:bg-violet-600 group-hover:text-white flex items-center justify-center text-ink-600 shadow-soft transition-all duration-300"
-                    >
-                        <Plus class="w-5 h-5 stroke-[2.5]" />
-                    </div>
-                    <span
-                        class="font-display font-bold text-sm text-ink-900 group-hover:text-violet-600 transition-colors"
-                    >
-                        Tambah Akun Baru
-                    </span>
+            </li>
+            <li>
+                <button type="button" class="account-add" @click="isCreateModalOpen = true">
+                    <span class="icon-btn is-accent" aria-hidden="true"><Plus /></span>
+                    <b>Tambah dompet</b>
+                    <span class="text-xs text-muted">Bank, e-wallet, tunai, atau kartu kredit</span>
                 </button>
-            </template>
-        </div>
+            </li>
+        </ul>
 
-        <!-- Modal Form Tambah Akun Baru -->
-        <div
-            v-if="isCreateModalOpen"
-            v-dialog="
-                () => {
+        <Sheet :open="isCreateModalOpen" title="Tambah dompet" subtitle="Saldo awal langsung dihitung di Total hartamu." width="560px" @close="isCreateModalOpen = false">
+            <AccountCreateModal
+                @close="isCreateModalOpen = false"
+                @created="
                     isCreateModalOpen = false;
-                }
-            "
-            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-            <div class="w-full max-w-lg">
-                <AccountCreateModal
-                    @close="isCreateModalOpen = false"
-                    @created="
-                        isCreateModalOpen = false;
-                        accountStore.fetchAccounts();
-                    "
-                />
-            </div>
-        </div>
+                    accountStore.fetchAccounts();
+                "
+            />
+        </Sheet>
 
-        <!-- Modal Form Edit Akun -->
-        <div
-            v-if="isEditModalOpen"
-            v-dialog="
-                () => {
-                    isEditModalOpen = false;
-                }
-            "
-            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-            <div
-                class="w-full max-w-lg bg-paper-0 border border-line-200 rounded-3xl shadow-card overflow-hidden"
-            >
-                <div
-                    class="px-6 py-5 border-b border-line-200 flex items-center justify-between"
-                >
-                    <h2 class="font-display font-bold text-lg text-ink-900">
-                        Edit Akun
-                    </h2>
-                    <button
-                        @click="isEditModalOpen = false"
-                        class="p-1 text-ink-600 hover:text-ink-900 rounded-full hover:bg-base-50 cursor-pointer"
-                        aria-label="Tutup dialog"
-                    >
-                        <X class="w-5 h-5" />
-                    </button>
+        <Sheet :open="isEditModalOpen" title="Ubah dompet" @close="isEditModalOpen = false">
+            <form id="account-edit-form" class="flex flex-col gap-4" @submit.prevent="handleUpdate">
+                <label class="field"><span>Nama</span><input v-model="editForm.name" type="text" required aria-label="Nama akun" placeholder="Contoh: BCA Utama" /></label>
+                <label v-if="editForm.type === 'credit_card'" class="field">
+                    <span>Limit kartu</span>
+                    <MoneyInput v-model="editForm.credit_limit" aria-label="Limit kartu kredit" placeholder="10.000.000" class="money" />
+                    <span class="field-hint">Dipakai buat hitung utang kartu di Total hartamu.</span>
+                </label>
+                <div v-if="editForm.type !== 'credit_card'" class="field">
+                    <span>Fungsinya</span>
+                    <div class="seg" role="group" aria-label="Fungsi akun">
+                        <button v-for="item in purposes" :key="item.id" type="button" class="seg-item" :aria-pressed="editForm.purpose === item.id" @click="editForm.purpose = item.id">{{ item.label }}</button>
+                    </div>
+                    <span class="field-hint">Tabungan gak dihitung sebagai uang jajan harian.</span>
                 </div>
-
-                <form @submit.prevent="handleUpdate" class="p-6 space-y-5">
-                    <div class="space-y-2">
-                        <label
-                            class="block text-[11px] font-bold text-ink-300 "
-                            >NAMA AKUN</label
-                        >
-                        <input
-                            v-model="editForm.name"
-                            type="text"
-                            required
-                            aria-label="Nama akun"
-                            placeholder="Contoh: BCA Utama"
-                            class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900"
-                        />
-                    </div>
-
-                    <label
-                        v-if="editForm.type === 'credit_card'"
-                        class="block space-y-2"
-                    >
-                        <span
-                            class="block text-[11px] font-bold text-ink-300 "
-                            >LIMIT KARTU</span
-                        >
-                        <MoneyInput
-                            v-model="editForm.credit_limit"
-                            aria-label="Limit kartu kredit"
-                            placeholder="10.000.000"
-                            class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 text-sm font-medium text-ink-900"
-                        />
-                        <span class="block text-xs text-ink-500"
-                            >Dipakai untuk menghitung utang kartu di kekayaan
-                            bersih.</span
-                        >
-                    </label>
-                    <div
-                        v-if="editForm.type !== 'credit_card'"
-                        class="space-y-3"
-                    >
-                        <label
-                            class="block text-[11px] font-bold text-ink-300 "
-                            >FUNGSI AKUN</label
-                        >
-                        <div class="grid grid-cols-2 gap-2">
-                            <button
-                                v-for="item in [
-                                    { id: 'operational', label: 'Operasional' },
-                                    { id: 'savings', label: 'Tabungan' },
-                                ]"
-                                :key="item.id"
-                                type="button"
-                                class="rounded-xl border px-3 py-3 text-sm font-semibold transition-colors"
-                                :class="
-                                    editForm.purpose === item.id
-                                        ? 'border-primary-600 bg-primary-100 text-primary-700'
-                                        : 'border-line-200 bg-paper-0 text-ink-600'
-                                "
-                                :aria-pressed="editForm.purpose === item.id"
-                                @click="editForm.purpose = item.id"
-                            >
-                                {{ item.label }}
-                            </button>
-                        </div>
-                        <p class="text-xs text-ink-500">
-                            Tabungan tidak dihitung sebagai kas harian yang
-                            tersedia.
-                        </p>
-                    </div>
-
-                    <div v-if="editForm.type !== 'cash'" class="space-y-2">
-                        <label
-                            class="block text-[11px] font-bold text-ink-300 "
-                        >
-                            BANK / PENYEDIA
-                            <span class="normal-case font-medium"
-                                >(opsional)</span
-                            >
-                        </label>
-                        <select
-                            v-model="editForm.provider"
-                            class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900"
-                        >
-                            <option value="">Belum dipilih</option>
-                            <option value="bca">BCA</option>
-                            <option value="blu">blu</option>
-                            <option value="mandiri">Mandiri</option>
-                            <option value="seabank">SeaBank</option>
-                            <option value="other">Lainnya</option>
-                        </select>
-                    </div>
-
-                    <p class="text-xs text-ink-500">
-                        Saldo tidak diubah di sini. Pakai menu
-                        <span class="font-semibold text-ink-700"
-                            >Sesuaikan Saldo</span
-                        >
-                        agar selisihnya tercatat di Aktivitas.
-                    </p>
-
-                    <div class="space-y-3">
-                        <label
-                            class="block text-[11px] font-bold text-ink-300 "
-                            >WARNA KARTU</label
-                        >
-                        <div class="flex items-center gap-3">
-                            <button
-                                v-for="color in colorSwatches"
-                                :key="color"
-                                type="button"
-                                @click="editForm.color = color"
-                                class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer"
-                                :style="{ backgroundColor: color }"
-                            >
-                                <Check
-                                    v-if="editForm.color === color"
-                                    class="w-4 h-4 text-white"
-                                />
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="pt-2 flex gap-3">
-                        <button
-                            type="button"
-                            @click="isEditModalOpen = false"
-                            class="flex-1 h-12 bg-base-50 text-ink-600 font-bold text-sm rounded-2xl cursor-pointer"
-                        >
-                            Batal
-                        </button>
-                        <button
-                            type="submit"
-                            :disabled="isUpdating"
-                            class="flex-1 h-12 bg-accent text-on-accent font-bold text-sm rounded-2xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                        >
-                            <Loader2
-                                v-if="isUpdating"
-                                class="w-4 h-4 animate-spin"
-                            />
-                            <span>Simpan Perubahan</span>
+                <label v-if="editForm.type !== 'cash'" class="field">
+                    <span>Bank / penyedia (opsional)</span>
+                    <select v-model="editForm.provider">
+                        <option value="">Belum dipilih</option>
+                        <option value="bca">BCA</option>
+                        <option value="blu">blu</option>
+                        <option value="mandiri">Mandiri</option>
+                        <option value="seabank">SeaBank</option>
+                        <option value="other">Lainnya</option>
+                    </select>
+                </label>
+                <div class="field">
+                    <span>Warna penanda</span>
+                    <div class="flex flex-wrap gap-2">
+                        <button v-for="color in colorSwatches" :key="color" type="button" class="swatch" :style="{ background: color }" :aria-label="`Warna ${color}`" :aria-pressed="editForm.color === color" @click="editForm.color = color">
+                            <Check v-if="editForm.color === color" aria-hidden="true" />
                         </button>
                     </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal Sesuaikan Saldo -->
-        <div
-            v-if="isAdjustModalOpen"
-            v-dialog="
-                () => {
-                    isAdjustModalOpen = false;
-                }
-            "
-            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-            <div
-                class="w-full max-w-lg bg-paper-0 border border-line-200 rounded-3xl shadow-card overflow-hidden"
-            >
-                <div
-                    class="px-6 py-5 border-b border-line-200 flex items-center justify-between"
-                >
-                    <h2 class="font-display font-bold text-lg text-ink-900">
-                        Sesuaikan Saldo
-                    </h2>
-                    <button
-                        @click="isAdjustModalOpen = false"
-                        class="p-1 text-ink-600 hover:text-ink-900 rounded-full hover:bg-base-50 cursor-pointer"
-                        aria-label="Tutup dialog"
-                    >
-                        <X class="w-5 h-5" />
-                    </button>
                 </div>
+                <p class="notice"><Scale aria-hidden="true" />Saldo gak diubah di sini. Pakai “Sesuaikan saldo” biar selisihnya tercatat di Aktivitas.</p>
+            </form>
+            <template #footer>
+                <button type="button" class="btn btn-secondary" @click="isEditModalOpen = false">Batal</button>
+                <button type="submit" form="account-edit-form" class="btn btn-primary" :disabled="isUpdating"><Loader2 v-if="isUpdating" class="animate-spin" aria-hidden="true" />Simpan</button>
+            </template>
+        </Sheet>
 
-                <form @submit.prevent="handleAdjust" class="p-6 space-y-5">
-                    <p class="text-sm text-ink-600">
-                        Saldo
-                        <span class="font-semibold text-ink-900">{{
-                            adjustAccount?.name
-                        }}</span>
-                        saat ini
-                        <span
-                            class="font-mono-money font-semibold text-ink-900"
-                            >{{
-                                formatRupiah(adjustAccount?.balance ?? 0)
-                            }}</span
-                        >. Selisihnya akan dicatat sebagai transaksi penyesuaian
-                        dan tidak dihitung di laporan pemasukan atau
-                        pengeluaran.
-                    </p>
-
-                    <div class="space-y-2">
-                        <label
-                            for="adjust-target-balance"
-                            class="block text-[11px] font-bold text-ink-300 "
-                            >SALDO SEBENARNYA</label
-                        >
-                        <MoneyInput
-                            id="adjust-target-balance"
-                            allow-negative
-                            aria-label="Saldo sebenarnya"
-                            v-model="adjustForm.target_balance"
-                            required
-                            class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900"
-                        />
-                        <p
-                            class="text-xs font-semibold"
-                            :class="
-                                adjustDirection > 0
-                                    ? 'text-violet-600'
-                                    : adjustDirection < 0
-                                      ? 'text-rose-500'
-                                      : 'text-ink-500'
-                            "
-                        >
-                            <template v-if="adjustDirection === 0"
-                                >Tidak ada selisih.</template
-                            >
-                            <template v-else
-                                >Selisih
-                                {{ adjustDirection > 0 ? "+" : "−" }}
-                                {{
-                                    formatRupiah(
-                                        adjustDirection > 0
-                                            ? adjustDifference
-                                            : subtractDecimal(
-                                                  "0",
-                                                  adjustDifference,
-                                              ),
-                                    )
-                                }}</template
-                            >
-                        </p>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div class="space-y-2">
-                            <label
-                                for="adjust-date"
-                                class="block text-[11px] font-bold text-ink-300 "
-                                >TANGGAL</label
-                            >
-                            <input
-                                id="adjust-date"
-                                v-model="adjustForm.date"
-                                type="date"
-                                :max="localDate()"
-                                required
-                                class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900"
-                            />
-                        </div>
-                        <div class="space-y-2">
-                            <label
-                                for="adjust-note"
-                                class="block text-[11px] font-bold text-ink-300 "
-                                >CATATAN
-                                <span class="normal-case font-medium"
-                                    >(opsional)</span
-                                ></label
-                            >
-                            <input
-                                id="adjust-note"
-                                v-model="adjustForm.note"
-                                type="text"
-                                maxlength="500"
-                                placeholder="Contoh: selisih kas"
-                                class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900"
-                            />
-                        </div>
-                    </div>
-
-                    <div class="pt-2 flex gap-3">
-                        <button
-                            type="button"
-                            @click="isAdjustModalOpen = false"
-                            class="flex-1 h-12 bg-base-50 text-ink-600 font-bold text-sm rounded-2xl cursor-pointer"
-                        >
-                            Batal
-                        </button>
-                        <button
-                            type="submit"
-                            :disabled="isAdjusting || adjustDirection === 0"
-                            class="flex-1 h-12 bg-accent text-on-accent font-bold text-sm rounded-2xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                        >
-                            <Loader2
-                                v-if="isAdjusting"
-                                class="w-4 h-4 animate-spin"
-                            />
-                            <span>Simpan Penyesuaian</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal Konfirmasi Hapus -->
-        <div
-            v-if="isDeleteModalOpen"
-            v-dialog="
-                () => {
-                    isDeleteModalOpen = false;
-                }
-            "
-            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-            <div
-                class="w-full max-w-md bg-paper-0 border border-line-200 rounded-3xl p-6 shadow-card space-y-4 text-center"
-            >
-                <div
-                    class="w-12 h-12 rounded-full bg-expense-100 text-expense-600 flex items-center justify-center mx-auto"
-                >
-                    <AlertTriangle class="w-6 h-6" />
+        <Sheet :open="isAdjustModalOpen" title="Sesuaikan saldo" :subtitle="adjustAccount ? `${adjustAccount.name} sekarang ${formatRupiah(adjustAccount.balance ?? 0, 0)}` : ''" @close="isAdjustModalOpen = false">
+            <form id="account-adjust-form" class="flex flex-col gap-4" @submit.prevent="handleAdjust">
+                <label class="field" for="adjust-target-balance">
+                    <span>Saldo sebenarnya</span>
+                    <MoneyInput id="adjust-target-balance" v-model="adjustForm.target_balance" allow-negative aria-label="Saldo sebenarnya" required class="money" />
+                    <span class="text-xs font-medium" :class="adjustDirection > 0 ? 'text-pos' : adjustDirection < 0 ? 'text-neg' : 'text-muted'">
+                        <template v-if="adjustDirection === 0">Belum ada selisih.</template>
+                        <template v-else>Selisih {{ adjustDirection > 0 ? "+" : "−" }}{{ formatRupiah(adjustDirection > 0 ? adjustDifference : subtractDecimal("0", adjustDifference), 0) }}</template>
+                    </span>
+                </label>
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label class="field" for="adjust-date"><span>Tanggal</span><input id="adjust-date" v-model="adjustForm.date" type="date" :max="localDate()" required /></label>
+                    <label class="field" for="adjust-note"><span>Catatan (opsional)</span><input id="adjust-note" v-model="adjustForm.note" type="text" maxlength="500" placeholder="Selisih kas" /></label>
                 </div>
-                <div>
-                    <h3 class="font-display font-bold text-lg text-ink-900">
-                        Hapus Sumber Dana?
-                    </h3>
-                    <p class="text-xs text-ink-600 mt-1">
-                        Akun
-                        <span class="font-bold text-ink-900">{{
-                            selectedAccount?.name
-                        }}</span>
-                        akan dihapus permanen.
-                    </p>
-                </div>
-                <div class="grid grid-cols-2 gap-3 pt-2">
-                    <button
-                        @click="isDeleteModalOpen = false"
-                        class="py-2.5 bg-base-50 text-ink-600 font-semibold text-xs rounded-xl hover:bg-base-100 transition-colors cursor-pointer"
-                    >
-                        Batal
-                    </button>
-                    <button
-                        @click="handleDelete"
-                        :disabled="isDeleting"
-                        class="py-2.5 bg-expense-600 text-bg font-semibold text-xs rounded-xl shadow-soft hover:bg-expense-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                        <Loader2
-                            v-if="isDeleting"
-                            class="w-4 h-4 animate-spin"
-                        />
-                        <span>{{
-                            isDeleting ? "Merapikan..." : "Ya, Hapus"
-                        }}</span>
-                    </button>
-                </div>
-            </div>
-        </div>
+                <p class="field-hint">Selisihnya dicatat sebagai penyesuaian, gak masuk laporan pemasukan atau pengeluaran.</p>
+            </form>
+            <template #footer>
+                <button type="button" class="btn btn-secondary" @click="isAdjustModalOpen = false">Batal</button>
+                <button type="submit" form="account-adjust-form" class="btn btn-primary" :disabled="isAdjusting || adjustDirection === 0"><Loader2 v-if="isAdjusting" class="animate-spin" aria-hidden="true" />Simpan penyesuaian</button>
+            </template>
+        </Sheet>
+
+        <Sheet :open="isDeleteModalOpen" title="Hapus dompet ini?" @close="isDeleteModalOpen = false">
+            <p class="text-sm text-muted"><b class="text-ink">{{ selectedAccount?.name }}</b> bakal dihapus permanen.</p>
+            <template #footer>
+                <button type="button" class="btn btn-secondary" @click="isDeleteModalOpen = false">Gak jadi</button>
+                <button type="button" class="btn btn-danger" :disabled="isDeleting" @click="handleDelete"><Loader2 v-if="isDeleting" class="animate-spin" aria-hidden="true" />{{ isDeleting ? "Menghapus…" : "Ya, hapus" }}</button>
+            </template>
+        </Sheet>
     </div>
 </template>
+
+<style scoped>
+.accounts-hero { display: grid; gap: 18px; }
+@media (min-width: 768px) { .accounts-hero { grid-template-columns: 1fr auto; align-items: end; } }
+.accounts-hero-parts { display: flex; gap: 28px; flex-wrap: wrap; }
+.accounts-grid { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 720px) { .accounts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1180px) { .accounts-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.account-item { display: flex; flex-direction: column; gap: 6px; }
+.account-item :deep(.wallet-card) { min-height: 172px; }
+.account-actions { display: flex; align-items: center; gap: 4px; }
+.account-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 172px; border: 1.5px dashed var(--line-strong); border-radius: 26px; background: transparent; color: var(--ink); cursor: pointer; transition: border-color 160ms var(--ease), background-color 160ms var(--ease); }
+.account-add:hover { border-color: var(--accent); background: var(--accent-soft); }
+</style>

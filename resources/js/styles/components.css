@@ -143,6 +143,25 @@
     border-color: transparent;
     background: transparent;
 }
+.icon-btn.is-sm {
+    width: 34px;
+    height: 34px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+}
+.icon-btn.is-sm:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+}
+.icon-btn.is-sm svg {
+    width: 16px;
+    height: 16px;
+}
+.icon-btn.is-danger:hover {
+    background: var(--neg-soft);
+    color: var(--neg);
+}
 .btn-bounce {
     transition: transform 160ms var(--ease);
 }
@@ -769,13 +788,37 @@ a.list-row:hover {
     background: var(--pos-soft);
     border-color: color-mix(in srgb, var(--pos) 30%, transparent);
 }
+.notice-warn,
 .notice-warning {
     background: var(--warn-soft);
     border-color: color-mix(in srgb, var(--warn) 30%, transparent);
 }
+.notice-neg,
 .notice-danger {
     background: var(--neg-soft);
     border-color: color-mix(in srgb, var(--neg) 30%, transparent);
+}
+
+.notice p {
+    margin: 0;
+}
+
+/* Checkbox + label row */
+.check-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 14px;
+    color: var(--ink-2);
+    cursor: pointer;
+}
+.check-row input[type="checkbox"],
+.check-row input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    flex: none;
+    accent-color: var(--accent);
 }
 
 /* ───────────── Skeleton ───────────── */
@@ -1423,4 +1466,90 @@ a.list-row:hover {
 }
 .roomy {
     padding: 28px 16px;
+}
+
+/* ───────────── Search + select chips ───────────── */
+.search-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 6px 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--muted);
+    transition: border-color 160ms var(--ease);
+}
+.search-field:focus-within {
+    border-color: var(--accent);
+}
+.search-field > svg {
+    width: 17px;
+    height: 17px;
+    flex: none;
+}
+.search-field input {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14px;
+    outline: none;
+}
+.search-field input::placeholder {
+    color: var(--faint);
+}
+.search-field input::-webkit-search-cancel-button {
+    display: none;
+}
+.select-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+}
+.select-chip:hover {
+    border-color: var(--line-strong);
+}
+.select-chip:focus-within {
+    border-color: var(--accent);
+}
+.select-chip.is-set {
+    background: var(--accent-soft);
+    border-color: var(--accent-ink);
+    color: var(--ink);
+}
+.select-chip select {
+    appearance: none;
+    -webkit-appearance: none;
+    height: 36px;
+    padding: 0 32px 0 14px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
+}
+.select-chip select option {
+    background: var(--surface);
+    color: var(--ink);
+}
+.select-chip > svg {
+    position: absolute;
+    right: 11px;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+    color: var(--muted);
 }

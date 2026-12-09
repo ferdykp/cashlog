@@ -1,5 +1,6 @@
 // Small presentation helpers shared by the redesigned screens.
 import { compareDecimal, subtractDecimal } from "@/utils/decimal";
+import { formatRupiah } from "@/utils/formatters";
 
 const WALLET_THEMES = {
     green: { bg: "var(--grad-green)", ring: "#C4F25A", sub: "#CFE9E0" },
@@ -60,4 +61,30 @@ export function haptic(pattern = 12) {
     } catch {
         /* not supported */
     }
+}
+
+/** Card data for every live wallet account, in order, with rotating gradients per type. */
+export function walletCards(accounts) {
+    const seen = {};
+    return accounts.map((account) => {
+        seen[account.type] = (seen[account.type] ?? -1) + 1;
+        const credit = creditAvailable(account);
+        const isCard = account.type === "credit_card";
+        return {
+            key: `a${account.id}`,
+            account,
+            type: account.type,
+            typeLabel: isCard ? "Kartu kredit" : account.purpose === "savings" ? `${accountTypeLabel(account.type)} · tabungan` : accountTypeLabel(account.type),
+            name: isCard && credit !== null ? `Sisa limit ${account.name}` : account.name,
+            value: isCard ? (credit ?? account.credit_used ?? "0") : account.balance || "0",
+            note: isCard
+                ? compareDecimal(account.credit_used || "0", "0.00") > 0
+                    ? `Utang ${formatRupiah(account.credit_used, 0)}`
+                    : "Belum ada utang, mantap"
+                : account.purpose === "savings"
+                  ? "Uang tabungan, jangan dipakai jajan"
+                  : "Siap dipakai",
+            style: walletStyle(account.type, seen[account.type]),
+        };
+    });
 }

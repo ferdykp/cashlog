@@ -4,6 +4,10 @@ import { ref, onMounted, computed } from "vue";
 import { storeToRefs } from "pinia";
 import { useCategoryStore } from "@/stores/category";
 import { useNotificationStore } from "@/stores/notification";
+import PageHeader from "@/components/ui/PageHeader.vue";
+import EmptyState from "@/components/ui/EmptyState.vue";
+import Sheet from "@/components/ui/Sheet.vue";
+import { categoryStyle, initials } from "@/lib/ui";
 import {
     Tag,
     Plus,
@@ -76,6 +80,11 @@ const filteredCategories = computed(() => {
 onMounted(async () => {
     await categoryStore.fetchCategories();
 });
+
+function closeForm() {
+    isCreateModalOpen.value = false;
+    isEditModalOpen.value = false;
+}
 
 function openCreateModal() {
     form.value = {
@@ -179,370 +188,92 @@ async function handleDelete() {
 </script>
 
 <template>
-    <div class="app-page page-shell space-y-8 font-body">
-        <!-- Header Halaman -->
-        <div
-            class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        >
-            <div>
-                <h1
-                    class="font-display text-2xl md:text-3xl font-bold text-ink-900"
-                >
-                    Kategori Transaksi
-                </h1>
-                <p class="text-ink-600 text-sm mt-1">
-                    Kelompokkan arus kas kamu untuk analisis keuangan yang lebih
-                    presisi.
-                </p>
-            </div>
+    <div class="app-page categories-page">
+        <PageHeader title="Kategori" subtitle="Kelompokkan uang masuk dan keluar biar laporannya gampang dibaca.">
+            <button type="button" class="btn btn-primary" @click="openCreateModal"><Plus aria-hidden="true" />Tambah kategori</button>
+        </PageHeader>
 
-            <button
-                type="button"
-                @click="openCreateModal"
-                class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-accent text-on-accent rounded-2xl font-bold text-sm shadow-violet btn-bounce cursor-pointer self-start sm:self-auto"
-            >
-                <Plus class="w-4 h-4 stroke-[2.5]" />
-                <span>Tambah Kategori</span>
-            </button>
+        <div class="seg categories-tabs" role="tablist" aria-label="Jenis kategori">
+            <button type="button" role="tab" class="seg-item" :aria-selected="activeTab === 'expense'" @click="activeTab = 'expense'"><TrendingDown aria-hidden="true" />Pengeluaran</button>
+            <button type="button" role="tab" class="seg-item" :aria-selected="activeTab === 'income'" @click="activeTab = 'income'"><TrendingUp aria-hidden="true" />Pemasukan</button>
         </div>
 
-        <!-- Toggle Segmented Tab (Expense vs Income) -->
-        <div class="flex items-center gap-2 border-b border-line-200 pb-4">
-            <button
-                @click="activeTab = 'expense'"
-                class="flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-bold transition-all cursor-pointer"
-                :class="
-                    activeTab === 'expense'
-                        ? 'bg-expense-600 text-bg shadow-soft'
-                        : 'bg-base-50 text-ink-600 hover:text-ink-900'
-                "
-            >
-                <TrendingDown class="w-4 h-4" />
-                <span>Pengeluaran</span>
-            </button>
-
-            <button
-                @click="activeTab = 'income'"
-                class="flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-bold transition-all cursor-pointer"
-                :class="
-                    activeTab === 'income'
-                        ? 'bg-income-600 text-bg shadow-soft'
-                        : 'bg-base-50 text-ink-600 hover:text-ink-900'
-                "
-            >
-                <TrendingUp class="w-4 h-4" />
-                <span>Pemasukan</span>
-            </button>
+        <div v-if="isLoading" class="categories-grid">
+            <div v-for="i in 6" :key="i" class="card card-tight"><div class="skeleton-row"><i class="skeleton-block skeleton-dot" /><span class="skeleton-copy"><i class="skeleton-block skeleton-line" style="width: 60%" /></span></div></div>
         </div>
 
-        <!-- Grid List Kategori -->
-        <div
-            class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
-        >
-            <template v-if="isLoading">
-                <div
-                    v-for="i in 4"
-                    :key="i"
-                    class="h-20 bg-paper-0 border border-line-200 rounded-2xl p-4 flex items-center justify-between skeleton-surface"
-                >
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-base-100"></div>
-                        <div class="w-24 h-4 bg-base-100 rounded"></div>
+        <div v-else-if="filteredCategories.length === 0" class="card card-lg">
+            <EmptyState art="list" :title="`Belum ada kategori ${activeTab === 'expense' ? 'pengeluaran' : 'pemasukan'}`" text="Bikin satu dulu, misalnya Makan, Transport, atau Gaji.">
+                <button type="button" class="btn btn-primary btn-sm" @click="openCreateModal"><Plus aria-hidden="true" />Tambah kategori</button>
+            </EmptyState>
+        </div>
+
+        <ul v-else class="categories-grid stagger">
+            <li v-for="cat in filteredCategories" :key="cat.id" class="card card-tight category-item cat-tone" :style="categoryStyle(cat.color)">
+                <span class="cat-badge">{{ initials(cat.name) }}</span>
+                <span class="min-w-0 flex-1">
+                    <b class="category-name">{{ cat.name }}</b>
+                    <span v-if="cat.transactions_count" class="block text-xs text-muted">{{ cat.transactions_count }} transaksi</span>
+                </span>
+                <button type="button" class="icon-btn is-sm" :aria-label="`Edit kategori ${cat.name}`" @click="openEditModal(cat)"><Pencil aria-hidden="true" /></button>
+                <button type="button" class="icon-btn is-sm is-danger" :aria-label="`Hapus kategori ${cat.name}`" @click="confirmDelete(cat)"><Trash2 aria-hidden="true" /></button>
+            </li>
+        </ul>
+
+        <Sheet :open="isCreateModalOpen || isEditModalOpen" :title="isEditModalOpen ? 'Ubah kategori' : 'Kategori baru'" @close="closeForm">
+            <form id="category-form" class="flex flex-col gap-4" @submit.prevent="isEditModalOpen ? handleUpdate() : handleCreate()">
+                <label class="field"><span>Nama</span><input v-model="form.name" type="text" required placeholder="Makan & minum" /></label>
+                <div class="field">
+                    <span>Jenis</span>
+                    <div class="seg" role="group" aria-label="Tipe kategori">
+                        <button type="button" class="seg-item" :disabled="typeLocked" :aria-pressed="form.type === 'expense'" @click="form.type = 'expense'">Pengeluaran</button>
+                        <button type="button" class="seg-item" :disabled="typeLocked" :aria-pressed="form.type === 'income'" @click="form.type = 'income'">Pemasukan</button>
+                    </div>
+                    <span v-if="typeLocked" class="field-hint">Jenisnya terkunci karena kategori ini sudah dipakai.</span>
+                </div>
+                <div class="field">
+                    <span>Warna</span>
+                    <div class="flex flex-wrap gap-2">
+                        <button v-for="color in colorSwatches" :key="color" type="button" class="swatch" :style="{ background: color }" :aria-label="`Warna ${color}`" :aria-pressed="form.color === color" @click="form.color = color">
+                            <Check v-if="form.color === color" aria-hidden="true" />
+                        </button>
                     </div>
                 </div>
+                <div class="category-preview cat-tone" :style="categoryStyle(form.color)">
+                    <span class="chip is-active"><i class="chip-dot" aria-hidden="true" />{{ form.name || "Contoh kategori" }}</span>
+                </div>
+            </form>
+            <template #footer>
+                <button type="button" class="btn btn-secondary" @click="closeForm">Batal</button>
+                <button type="submit" form="category-form" class="btn btn-primary" :disabled="isSubmitting"><Loader2 v-if="isSubmitting" class="animate-spin" aria-hidden="true" />Simpan</button>
             </template>
+        </Sheet>
 
-            <template v-else-if="filteredCategories.length === 0">
-                <div
-                    class="col-span-full py-12 text-center bg-paper-0 border border-line-200 rounded-3xl space-y-3"
-                >
-                    <Tag class="w-8 h-8 text-ink-300 mx-auto" />
-                    <p class="text-xs font-semibold text-ink-600">
-                        Belum ada kategori
-                        {{
-                            activeTab === "expense"
-                                ? "pengeluaran"
-                                : "pemasukan"
-                        }}
-                        nih.
-                    </p>
-                </div>
+        <Sheet :open="isDeleteModalOpen" title="Hapus kategori ini?" @close="isDeleteModalOpen = false">
+            <p class="text-sm text-muted"><b class="text-ink">{{ selectedCategory?.name }}</b> bakal dihapus dari daftar.</p>
+            <p v-if="selectedCategory?.transactions_count || selectedCategory?.budgets_count || selectedCategory?.children?.length" class="notice notice-warn mt-3">
+                <AlertTriangle aria-hidden="true" />
+                <span>
+                    <template v-if="selectedCategory?.transactions_count">{{ selectedCategory.transactions_count }} transaksi jadi tanpa kategori. </template>
+                    <template v-if="selectedCategory?.budgets_count">{{ selectedCategory.budgets_count }} jatah belanjanya ikut terhapus. </template>
+                    <template v-if="selectedCategory?.children?.length">Subkategorinya jadi kategori utama.</template>
+                </span>
+            </p>
+            <template #footer>
+                <button type="button" class="btn btn-secondary" @click="isDeleteModalOpen = false">Gak jadi</button>
+                <button type="button" class="btn btn-danger" :disabled="isSubmitting" @click="handleDelete"><Loader2 v-if="isSubmitting" class="animate-spin" aria-hidden="true" />{{ isSubmitting ? "Menghapus…" : "Ya, hapus" }}</button>
             </template>
-
-            <template v-else>
-                <div
-                    v-for="cat in filteredCategories"
-                    :key="cat.id"
-                    class="bg-paper-0 border border-line-200 rounded-2xl p-4 shadow-soft hover:shadow-card hover:-translate-y-1 transition-all flex items-center justify-between group"
-                >
-                    <div class="flex items-center gap-3">
-                        <div
-                            class="w-10 h-10 rounded-full flex items-center justify-center shrink-0 shadow-soft"
-                            :style="{
-                                backgroundColor: `${cat.color || '#6C4CF1'}18`,
-                                color: cat.color || '#6C4CF1',
-                            }"
-                        >
-                            <component
-                                :is="getIconComponent(cat.icon)"
-                                class="w-5 h-5 stroke-[2.2]"
-                            />
-                        </div>
-                        <span
-                            class="font-display font-bold text-sm text-ink-900 group-hover:text-violet-600 transition-colors"
-                        >
-                            {{ cat.name }}
-                        </span>
-                    </div>
-
-                    <!-- Action Buttons -->
-                    <div class="action-controls flex items-center gap-1">
-                        <button
-                            @click="openEditModal(cat)"
-                            :aria-label="`Edit kategori ${cat.name}`"
-                            :title="`Edit kategori ${cat.name}`"
-                            class="p-1.5 text-ink-400 hover:text-violet-600 rounded-lg hover:bg-violet-50 transition-colors cursor-pointer"
-                        >
-                            <Pencil class="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                            @click="confirmDelete(cat)"
-                            :aria-label="`Hapus kategori ${cat.name}`"
-                            :title="`Hapus kategori ${cat.name}`"
-                            class="p-1.5 text-ink-400 hover:text-expense-600 rounded-lg hover:bg-expense-50 transition-colors cursor-pointer"
-                        >
-                            <Trash2 class="w-3.5 h-3.5" />
-                        </button>
-                    </div>
-                </div>
-            </template>
-        </div>
-
-        <!-- Modal Form Tambah / Edit Kategori -->
-        <div
-            v-if="isCreateModalOpen || isEditModalOpen"
-            v-dialog="
-                () => {
-                    isCreateModalOpen = false;
-                    isEditModalOpen = false;
-                }
-            "
-            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-            <div
-                class="w-full max-w-lg bg-paper-0 border border-line-200 rounded-3xl shadow-card overflow-hidden"
-            >
-                <div
-                    class="px-6 py-5 border-b border-line-200 flex items-center justify-between"
-                >
-                    <h2 class="font-display font-bold text-lg text-ink-900">
-                        {{
-                            isEditModalOpen
-                                ? "Edit Kategori"
-                                : "Tambah Kategori Baru"
-                        }}
-                    </h2>
-                    <button
-                        @click="
-                            isCreateModalOpen = false;
-                            isEditModalOpen = false;
-                        "
-                        class="p-1 text-ink-600 hover:text-ink-900 rounded-full hover:bg-base-50 cursor-pointer"
-                        aria-label="Tutup dialog"
-                    >
-                        <X class="w-5 h-5" />
-                    </button>
-                </div>
-
-                <form
-                    @submit.prevent="
-                        isEditModalOpen ? handleUpdate() : handleCreate()
-                    "
-                    class="p-6 space-y-5"
-                >
-                    <!-- Nama Kategori -->
-                    <div class="space-y-2">
-                        <label
-                            class="block text-[11px] font-bold text-ink-300 "
-                        >
-                            NAMA KATEGORI
-                        </label>
-                        <input
-                            v-model="form.name"
-                            type="text"
-                            required
-                            placeholder="Contoh: Makanan & Minuman"
-                            class="w-full px-4 h-12 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-medium text-ink-900 transition-colors"
-                        />
-                    </div>
-
-                    <!-- Tipe Kategori -->
-                    <div class="space-y-2">
-                        <label
-                            class="block text-[11px] font-bold text-ink-300 "
-                        >
-                            TIPE
-                        </label>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button
-                                type="button"
-                                :disabled="typeLocked"
-                                @click="form.type = 'expense'"
-                                class="py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border text-center"
-                                :class="
-                                    form.type === 'expense'
-                                        ? 'border-expense-600 bg-expense-50 text-expense-600'
-                                        : 'border-line-200 text-ink-600 hover:border-line-300'
-                                "
-                            >
-                                Pengeluaran
-                            </button>
-                            <button
-                                type="button"
-                                :disabled="typeLocked"
-                                @click="form.type = 'income'"
-                                class="py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border text-center"
-                                :class="
-                                    form.type === 'income'
-                                        ? 'border-income-600 bg-income-50 text-income-600'
-                                        : 'border-line-200 text-ink-600 hover:border-line-300'
-                                "
-                            >
-                                Pemasukan
-                            </button>
-                        </div>
-                        <p v-if="typeLocked" class="text-xs text-ink-500">
-                            Tipe tidak bisa diubah karena kategori ini sudah
-                            dipakai. Buat kategori baru jika perlu tipe lain.
-                        </p>
-                    </div>
-
-                    <!-- Color Swatches -->
-                    <div class="space-y-3">
-                        <label
-                            class="block text-[11px] font-bold text-ink-300 "
-                        >
-                            WARNA KATEGORI
-                        </label>
-                        <div class="flex items-center gap-3">
-                            <button
-                                v-for="color in colorSwatches"
-                                :key="color"
-                                type="button"
-                                @click="form.color = color"
-                                class="w-8 h-8 rounded-full flex items-center justify-center cursor-pointer btn-bounce"
-                                :style="{ backgroundColor: color }"
-                            >
-                                <Check
-                                    v-if="form.color === color"
-                                    class="w-4 h-4 text-white"
-                                />
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Submit Button -->
-                    <div class="pt-2 flex gap-3">
-                        <button
-                            type="button"
-                            @click="
-                                isCreateModalOpen = false;
-                                isEditModalOpen = false;
-                            "
-                            class="flex-1 h-12 bg-base-50 text-ink-600 font-bold text-sm rounded-2xl cursor-pointer"
-                        >
-                            Batal
-                        </button>
-                        <button
-                            type="submit"
-                            :disabled="isSubmitting"
-                            class="flex-1 h-12 bg-accent text-on-accent font-bold text-sm rounded-2xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                        >
-                            <Loader2
-                                v-if="isSubmitting"
-                                class="w-4 h-4 animate-spin"
-                            />
-                            <span>{{
-                                isSubmitting ? "Simpan..." : "Simpan Kategori"
-                            }}</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal Delete Confirmation -->
-        <div
-            v-if="isDeleteModalOpen"
-            v-dialog="
-                () => {
-                    isDeleteModalOpen = false;
-                }
-            "
-            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-            <div
-                class="w-full max-w-md bg-paper-0 border border-line-200 rounded-3xl p-6 shadow-card space-y-4 text-center"
-            >
-                <div
-                    class="w-12 h-12 rounded-full bg-expense-100 text-expense-600 flex items-center justify-center mx-auto"
-                >
-                    <AlertTriangle class="w-6 h-6" />
-                </div>
-                <div>
-                    <h3 class="font-display font-bold text-lg text-ink-900">
-                        Hapus Kategori?
-                    </h3>
-                    <p class="text-xs text-ink-600 mt-1">
-                        Kategori
-                        <span class="font-bold text-ink-900">{{
-                            selectedCategory?.name
-                        }}</span>
-                        akan dihapus dari daftar.
-                    </p>
-                    <p
-                        v-if="
-                            selectedCategory?.transactions_count ||
-                            selectedCategory?.budgets_count ||
-                            selectedCategory?.children?.length
-                        "
-                        class="text-xs text-expense-600 mt-2 leading-relaxed"
-                    >
-                        <template v-if="selectedCategory?.transactions_count"
-                            >{{ selectedCategory.transactions_count }}
-                            transaksi akan menjadi tanpa kategori.
-                        </template>
-                        <template v-if="selectedCategory?.budgets_count"
-                            >{{ selectedCategory.budgets_count }} anggaran
-                            untuk kategori ini ikut terhapus.
-                        </template>
-                        <template v-if="selectedCategory?.children?.length"
-                            >Subkategorinya akan menjadi kategori utama.
-                        </template>
-                    </p>
-                </div>
-                <div class="grid grid-cols-2 gap-3 pt-2">
-                    <button
-                        @click="isDeleteModalOpen = false"
-                        class="py-2.5 bg-base-50 text-ink-600 font-semibold text-xs rounded-xl hover:bg-base-100 transition-colors cursor-pointer"
-                    >
-                        Batal
-                    </button>
-                    <button
-                        @click="handleDelete"
-                        :disabled="isSubmitting"
-                        class="py-2.5 bg-expense-600 text-bg font-semibold text-xs rounded-xl shadow-soft hover:bg-expense-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                        <Loader2
-                            v-if="isSubmitting"
-                            class="w-4 h-4 animate-spin"
-                        />
-                        <span>{{
-                            isSubmitting ? "Merapikan..." : "Ya, Hapus"
-                        }}</span>
-                    </button>
-                </div>
-            </div>
-        </div>
+        </Sheet>
     </div>
 </template>
+
+<style scoped>
+.categories-tabs { max-width: 360px; }
+.categories-tabs .seg-item { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.categories-grid { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 640px) { .categories-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .categories-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.category-item { display: flex; align-items: center; gap: 12px; }
+.category-name { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.category-preview { padding: 14px; border-radius: 16px; background: var(--surface-2); }
+</style>

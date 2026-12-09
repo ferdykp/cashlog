@@ -31,6 +31,10 @@ import {
     ExternalLink,
 } from "@lucide/vue";
 import api from "@/lib/axios";
+import PageHeader from "@/components/ui/PageHeader.vue";
+import EmptyState from "@/components/ui/EmptyState.vue";
+import Sheet from "@/components/ui/Sheet.vue";
+import { categoryStyle, initials } from "@/lib/ui";
 import { previousMonth } from "@/utils/dates";
 import { useNotificationStore } from "@/stores/notification";
 import { addDecimal, compareDecimal, subtractDecimal } from "@/utils/decimal";
@@ -77,6 +81,36 @@ function transactionLink(tx) {
     if (purpose.startsWith("asset_")) return "/investasi";
     if (purpose.startsWith("shared_")) return "/kolaborasi";
     return `/transactions/${tx.id}/edit`;
+}
+
+const weekdays = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+const hasFilters = computed(() => Boolean(searchQuery.value.trim()) || [selectedTime, selectedCategory, selectedAccount, selectedType].some((r) => r.value !== "all"));
+function resetFilters() {
+    searchQuery.value = "";
+    selectedTime.value = "all";
+    selectedCategory.value = "all";
+    selectedAccount.value = "all";
+    selectedType.value = "all";
+}
+function txTitle(tx) {
+    return tx.note || (tx.type === "transfer" ? "Pindah dompet" : tx.category?.name || "Transaksi");
+}
+function txMeta(tx) {
+    if (tx.type === "transfer") return `${tx.account?.name || "Dompet asal"} → ${tx.related_account?.name || "Dompet tujuan"}`;
+    return `${tx.purpose_label || tx.category?.name || "Tanpa kategori"} · ${tx.account?.name || "Dompet"}`;
+}
+function txAmount(tx) {
+    const sign = tx.type === "income" ? "+" : tx.type === "expense" ? "−" : "";
+    return `${sign}${formatRupiah(tx.amount, 0)}`;
+}
+function txStyle(tx) {
+    return categoryStyle(tx.type === "transfer" ? "#536F83" : tx.category?.color || (tx.type === "income" ? "#7FA83A" : "#8A8F98"));
+}
+function txBadge(tx) {
+    return tx.type === "transfer" ? "⇄" : initials(tx.category?.name || txTitle(tx));
+}
+function amountClass(tx) {
+    return { "money-pos": tx.type === "income", "text-info": tx.type === "transfer" };
 }
 
 function getCategoryIcon(categoryName) {
@@ -291,7 +325,7 @@ function formatDateLabel(dateStr) {
         year: "numeric",
     });
 
-    if (dateStr === today) return `Hari Ini, ${formattedDate}`;
+    if (dateStr === today) return `Hari ini, ${formattedDate}`;
     if (dateStr === yesterday) return `Kemarin, ${formattedDate}`;
     return formattedDate;
 }
@@ -366,169 +400,75 @@ async function handleDelete() {
 </script>
 
 <template>
-    <div class="app-page page-shell space-y-6 font-body">
-        <!-- Header Halaman -->
-        <div
-            class="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        >
-            <div>
-                <h1
-                    class="font-display text-2xl md:text-3xl font-bold text-ink-900"
-                >
-                    Aktivitas
-                </h1>
-                <p class="text-ink-600 text-sm mt-1">
-                    Kelola dan pantau semua aktivitas keuangan Anda.
-                </p>
+    <div class="app-page activity-page">
+        <PageHeader title="Aktivitas" subtitle="Semua uang masuk dan keluar kamu, rapi per hari.">
+            <div class="seg activity-switch" role="group" aria-label="Tampilan riwayat transaksi">
+                <button type="button" class="seg-item" :aria-pressed="viewMode === 'list'" @click="viewMode = 'list'"><List aria-hidden="true" />Daftar</button>
+                <button type="button" class="seg-item" :aria-pressed="viewMode === 'calendar'" @click="viewMode = 'calendar'"><CalendarDays aria-hidden="true" />Kalender</button>
             </div>
+            <router-link to="/transactions/create" class="btn btn-primary hidden lg:inline-flex"><Plus aria-hidden="true" />Catat</router-link>
+        </PageHeader>
 
-            <div class="activity-header-actions">
-                <div class="activity-view-switch" role="group" aria-label="Tampilan riwayat transaksi">
-                    <button type="button" :aria-pressed="viewMode === 'list'" :class="{ 'is-active': viewMode === 'list' }" @click="viewMode = 'list'">
-                        <List class="w-4 h-4" /> <span>Daftar</span>
-                    </button>
-                    <button type="button" :aria-pressed="viewMode === 'calendar'" :class="{ 'is-active': viewMode === 'calendar' }" @click="viewMode = 'calendar'">
-                        <CalendarDays class="w-4 h-4" /> <span>Kalender</span>
-                    </button>
-                </div>
-                <router-link
-                    to="/transactions/create"
-                    class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-accent text-on-accent rounded-2xl font-bold text-sm shadow-violet btn-bounce self-start sm:self-auto"
-                >
-                    <Plus class="w-4 h-4 stroke-[2.5]" />
-                    <span>Tambah Transaksi</span>
-                </router-link>
-            </div>
-        </div>
-
-        <!-- FILTER & SEARCH BAR -->
-        <div
-            class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3"
-        >
-            <div
-                class="chip-scroll-rail flex items-center gap-2 overflow-x-auto no-scrollbar"
-            >
-                <!-- Filter Waktu -->
-                <div v-if="viewMode === 'list'" class="relative shrink-0">
-                    <select
-                        v-model="selectedTime"
-                        aria-label="Filter waktu transaksi"
-                        class="appearance-none pl-4 pr-8 py-2 bg-paper-0 border border-violet-600/40 focus:border-violet-600 text-violet-700 rounded-full text-xs font-bold cursor-pointer focus:outline-none"
-                    >
-                        <option value="all">Semua Waktu</option>
-                        <option value="this_month">Bulan Ini</option>
-                        <option value="last_month">Bulan Lalu</option>
+        <div class="activity-filters">
+            <label class="search-field">
+                <Search aria-hidden="true" />
+                <input v-model="searchQuery" type="search" placeholder="Cari catatan, kategori, dompet…" aria-label="Cari transaksi" />
+                <button v-if="searchQuery" type="button" class="icon-btn is-sm" aria-label="Hapus pencarian" @click="searchQuery = ''"><X aria-hidden="true" /></button>
+            </label>
+            <div class="chip-scroll-rail activity-chip-rail no-scrollbar">
+                <label v-if="viewMode === 'list'" class="select-chip" :class="{ 'is-set': selectedTime !== 'all' }">
+                    <select v-model="selectedTime" aria-label="Filter waktu transaksi">
+                        <option value="all">Semua waktu</option>
+                        <option value="this_month">Bulan ini</option>
+                        <option value="last_month">Bulan lalu</option>
                     </select>
-                    <ChevronDown
-                        class="w-3.5 h-3.5 text-violet-600 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    />
-                </div>
-
-                <!-- Filter Kategori -->
-                <div class="relative shrink-0">
-                    <select
-                        v-model="selectedCategory"
-                        aria-label="Filter kategori transaksi"
-                        class="appearance-none pl-4 pr-8 py-2 bg-paper-0 border border-line-200 focus:border-violet-600 text-ink-700 rounded-full text-xs font-semibold cursor-pointer focus:outline-none"
-                    >
-                        <option value="all">Kategori: Semua</option>
-                        <option
-                            v-for="cat in categories"
-                            :key="cat.id"
-                            :value="cat.id"
-                        >
-                            {{ cat.name }}
-                        </option>
-                    </select>
-                    <ChevronDown
-                        class="w-3.5 h-3.5 text-ink-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    />
-                </div>
-
-                <!-- Filter Akun -->
-                <div class="relative shrink-0">
-                    <select
-                        v-model="selectedAccount"
-                        aria-label="Filter rekening transaksi"
-                        class="appearance-none pl-4 pr-8 py-2 bg-paper-0 border border-line-200 focus:border-violet-600 text-ink-700 rounded-full text-xs font-semibold cursor-pointer focus:outline-none"
-                    >
-                        <option value="all">Akun: Semua</option>
-                        <option
-                            v-for="acc in accounts"
-                            :key="acc.id"
-                            :value="acc.id"
-                        >
-                            {{ acc.name }}
-                        </option>
-                    </select>
-                    <ChevronDown
-                        class="w-3.5 h-3.5 text-ink-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    />
-                </div>
-
-                <!-- Filter Jenis Transaksi -->
-                <div class="relative shrink-0">
-                    <select
-                        v-model="selectedType"
-                        aria-label="Filter jenis transaksi"
-                        class="appearance-none pl-4 pr-8 py-2 bg-paper-0 border border-line-200 focus:border-violet-600 text-ink-700 rounded-full text-xs font-semibold cursor-pointer focus:outline-none"
-                    >
-                        <option value="all">Jenis Transaksi</option>
+                    <ChevronDown aria-hidden="true" />
+                </label>
+                <label class="select-chip" :class="{ 'is-set': selectedType !== 'all' }">
+                    <select v-model="selectedType" aria-label="Filter jenis transaksi">
+                        <option value="all">Semua jenis</option>
                         <option value="expense">Pengeluaran</option>
                         <option value="income">Pemasukan</option>
-                        <option value="transfer">Transfer</option>
+                        <option value="transfer">Pindah dompet</option>
                     </select>
-                    <ChevronDown
-                        class="w-3.5 h-3.5 text-ink-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                    />
-                </div>
-            </div>
-
-            <!-- Search Input Field -->
-            <div class="relative min-w-[240px]">
-                <Search
-                    class="w-4 h-4 text-ink-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                />
-                <input
-                    v-model="searchQuery"
-                    type="text"
-                    placeholder="Cari transaksi..."
-                    class="w-full pl-9 pr-4 h-9 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-xs text-ink-900 placeholder:text-ink-300 transition-colors"
-                />
-                <button
-                    v-if="searchQuery"
-                    @click="searchQuery = ''"
-                    class="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-900 cursor-pointer"
-                    aria-label="Hapus pencarian"
-                >
-                    <X class="w-3.5 h-3.5" />
-                </button>
+                    <ChevronDown aria-hidden="true" />
+                </label>
+                <label class="select-chip" :class="{ 'is-set': selectedCategory !== 'all' }">
+                    <select v-model="selectedCategory" aria-label="Filter kategori transaksi">
+                        <option value="all">Semua kategori</option>
+                        <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                    </select>
+                    <ChevronDown aria-hidden="true" />
+                </label>
+                <label class="select-chip" :class="{ 'is-set': selectedAccount !== 'all' }">
+                    <select v-model="selectedAccount" aria-label="Filter rekening transaksi">
+                        <option value="all">Semua dompet</option>
+                        <option v-for="acc in accounts" :key="acc.id" :value="acc.id">{{ acc.name }}</option>
+                    </select>
+                    <ChevronDown aria-hidden="true" />
+                </label>
             </div>
         </div>
 
         <section v-if="viewMode === 'calendar'" class="activity-calendar" aria-label="Kalender aktivitas transaksi">
             <div class="activity-calendar-toolbar">
-                <button type="button" class="activity-calendar-nav" aria-label="Bulan sebelumnya" @click="shiftCalendarMonth(-1)">
-                    <ChevronLeft class="w-5 h-5" />
-                </button>
+                <button type="button" class="icon-btn" aria-label="Bulan sebelumnya" @click="shiftCalendarMonth(-1)"><ChevronLeft aria-hidden="true" /></button>
                 <h2>{{ calendarMonthLabel }}</h2>
-                <button type="button" class="activity-calendar-nav" aria-label="Bulan berikutnya" @click="shiftCalendarMonth(1)">
-                    <ChevronRight class="w-5 h-5" />
-                </button>
+                <button type="button" class="icon-btn" aria-label="Bulan berikutnya" @click="shiftCalendarMonth(1)"><ChevronRight aria-hidden="true" /></button>
             </div>
 
             <div class="activity-calendar-stats" aria-label="Ringkasan pengeluaran bulanan">
-                <div><span>Pengeluaran</span><i v-if="isLoading" class="skeleton-block skeleton-line" role="status" aria-label="Memuat ringkasan kalender"/><strong v-else>{{ formatRupiah(monthlyExpense, 0) }}</strong></div>
-                <div><span>Rata-rata / hari</span><i v-if="isLoading" class="skeleton-block skeleton-line" aria-hidden="true"/><strong v-else>{{ averageDailyExpense }}</strong></div>
-                <div><span>Hari tanpa belanja</span><i v-if="isLoading" class="skeleton-block skeleton-line" aria-hidden="true"/><strong v-else>{{ daysWithoutExpenses }} / {{ calendarScopeDays }}</strong></div>
+                <div><span>Keluar bulan ini</span><i v-if="isLoading" class="skeleton-block skeleton-line" role="status" aria-label="Memuat ringkasan kalender" /><strong v-else class="money">{{ formatRupiah(monthlyExpense, 0) }}</strong></div>
+                <div><span>Rata-rata / hari</span><i v-if="isLoading" class="skeleton-block skeleton-line" aria-hidden="true" /><strong v-else class="money">{{ averageDailyExpense }}</strong></div>
+                <div><span>Hari tanpa jajan</span><i v-if="isLoading" class="skeleton-block skeleton-line" aria-hidden="true" /><strong v-else class="money">{{ daysWithoutExpenses }} / {{ calendarScopeDays }}</strong></div>
             </div>
 
             <div v-if="isLoading" class="activity-calendar-grid" role="status" aria-label="Memuat kalender transaksi">
-                <div v-for="weekday in ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']" :key="weekday" class="activity-calendar-weekday">{{ weekday }}</div>
-                <i v-for="i in 35" :key="i" class="activity-calendar-skeleton skeleton-block" :style="{ opacity: String(.45 + (i % 4) * .12) }" />
+                <div v-for="weekday in weekdays" :key="weekday" class="activity-calendar-weekday">{{ weekday }}</div>
+                <i v-for="i in 35" :key="i" class="activity-calendar-skeleton skeleton-block" :style="{ opacity: String(0.45 + (i % 4) * 0.12) }" />
             </div>
             <div v-else class="activity-calendar-grid">
-                <div v-for="weekday in ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']" :key="weekday" class="activity-calendar-weekday">{{ weekday }}</div>
+                <div v-for="weekday in weekdays" :key="weekday" class="activity-calendar-weekday">{{ weekday }}</div>
                 <template v-for="cell in calendarDays" :key="cell.key">
                     <div v-if="!cell.day" class="activity-calendar-blank" aria-hidden="true"></div>
                     <button
@@ -549,397 +489,160 @@ async function handleDelete() {
             </div>
 
             <div class="activity-calendar-legend">
-                <span><i class="activity-calendar-heat-key" aria-hidden="true"></i>Warna lebih pekat menandakan pengeluaran lebih besar</span>
-                <span><i class="activity-calendar-income-dot" aria-hidden="true"></i>Ada pemasukan</span>
+                <span><i class="activity-calendar-heat-key" aria-hidden="true"></i>Makin pekat, makin banyak keluar</span>
+                <span><i class="activity-calendar-income-dot" aria-hidden="true"></i>Ada uang masuk</span>
             </div>
 
             <div class="activity-calendar-detail">
                 <div class="activity-calendar-detail-head">
-                    <div><span class="activity-calendar-kicker">RINGKASAN HARI</span><h3>{{ selectedCalendarDate ? formatCalendarDate(selectedCalendarDate) : 'Pilih tanggal' }}</h3></div>
-                    <strong v-if="selectedDay && Number(selectedDay.expense)" class="activity-calendar-detail-total">- {{ formatRupiah(selectedDay.expense, 0) }}</strong>
+                    <h3>{{ selectedCalendarDate ? formatCalendarDate(selectedCalendarDate) : "Pilih tanggal" }}</h3>
+                    <strong v-if="selectedDay && Number(selectedDay.expense)" class="money money-neg">−{{ formatRupiah(selectedDay.expense, 0) }}</strong>
                 </div>
-                <div v-if="isLoading" class="activity-calendar-detail-skeleton" role="status" aria-label="Memuat aktivitas tanggal">
-                    <i v-for="i in 3" :key="i" class="skeleton-row"><span class="skeleton-block skeleton-dot"/><span class="skeleton-copy"><i class="skeleton-block skeleton-line" style="width:62%"/><i class="skeleton-block skeleton-line" style="width:42%;height:8px"/></span></i>
+                <div v-if="isLoading" role="status" aria-label="Memuat aktivitas tanggal">
+                    <div v-for="i in 3" :key="i" class="skeleton-row"><span class="skeleton-block skeleton-dot" /><span class="skeleton-copy"><i class="skeleton-block skeleton-line" style="width: 62%" /><i class="skeleton-block skeleton-line" style="width: 42%; height: 8px" /></span></div>
                 </div>
-                <p v-else-if="selectedDayTransactions.length === 0" class="activity-calendar-empty">Belum ada transaksi pada tanggal ini.</p>
-                <router-link
-                    v-for="tx in selectedDayTransactions"
-                    :key="tx.id"
-                    :to="transactionLink(tx)"
-                    class="activity-calendar-transaction"
-                >
-                    <span class="activity-calendar-transaction-icon" :class="`is-${tx.type}`">
-                        <component :is="tx.type === 'transfer' ? ArrowLeftRight : getCategoryIcon(tx.category?.name)" class="w-4 h-4" />
-                    </span>
-                    <span class="activity-calendar-transaction-copy">
-                        <strong>{{ tx.note || tx.category?.name || (tx.type === 'transfer' ? 'Transfer antar dompet' : 'Transaksi') }}</strong>
-                        <small>{{ tx.purpose_label || (tx.type === 'income' ? 'Pemasukan' : tx.type === 'expense' ? 'Pengeluaran' : 'Transfer') }} · {{ tx.category?.name || tx.account?.name || 'Umum' }}</small>
-                    </span>
-                    <strong class="activity-calendar-transaction-amount" :class="`is-${tx.type}`">{{ tx.type === 'income' ? '+' : tx.type === 'expense' ? '−' : '' }} {{ formatRupiah(tx.amount, 0) }}</strong>
-                </router-link>
+                <p v-else-if="selectedDayTransactions.length === 0" class="activity-calendar-empty">Hari ini bersih, gak ada catatan.</p>
+                <ul v-else class="list">
+                    <li v-for="tx in selectedDayTransactions" :key="tx.id">
+                        <router-link :to="transactionLink(tx)" class="list-row">
+                            <span class="cat-badge is-sm" :style="txStyle(tx)">{{ txBadge(tx) }}</span>
+                            <span class="list-row-main">
+                                <span class="list-row-title">{{ txTitle(tx) }}</span>
+                                <span class="list-row-meta">{{ txMeta(tx) }}</span>
+                            </span>
+                            <span class="list-row-amount" :class="amountClass(tx)">{{ txAmount(tx) }}</span>
+                        </router-link>
+                    </li>
+                </ul>
             </div>
         </section>
 
-        <!-- LIST TRANSAKSI BERDASARKAN TANGGAL -->
-        <div v-else class="space-y-6">
-            <p
-                v-if="isLoading && transactions.length"
-                role="status"
-                class="text-xs text-ink-500"
-            >
-                Memperbarui transaksi…
-            </p>
+        <div v-else class="activity-list">
+            <p v-if="isLoading && transactions.length" role="status" class="text-xs text-muted">Memperbarui transaksi…</p>
             <template v-if="isLoading && transactions.length === 0">
-                <div v-for="i in 3" :key="i" class="space-y-3">
-                    <div class="skeleton-block skeleton-line" style="width:128px;height:14px" />
-                    <div class="surface-card px-4"><div v-for="row in 3" :key="row" class="skeleton-row"><i class="skeleton-block skeleton-dot"/><span class="skeleton-copy"><i class="skeleton-block skeleton-line" style="width:55%"/><i class="skeleton-block skeleton-line" style="width:37%;height:8px"/></span><i class="skeleton-block skeleton-line" style="width:66px"/></div></div>
+                <div v-for="i in 3" :key="i" class="activity-group">
+                    <div class="skeleton-block skeleton-line" style="width: 128px; height: 14px" />
+                    <div class="card card-tight"><div v-for="row in 3" :key="row" class="skeleton-row"><i class="skeleton-block skeleton-dot" /><span class="skeleton-copy"><i class="skeleton-block skeleton-line" style="width: 55%" /><i class="skeleton-block skeleton-line" style="width: 37%; height: 8px" /></span><i class="skeleton-block skeleton-line" style="width: 66px" /></div></div>
                 </div>
             </template>
 
-            <template v-else-if="groupedTransactions.length === 0">
-                <div
-                    class="py-16 text-center bg-paper-0 border border-line-200 rounded-3xl space-y-3 shadow-soft"
-                >
-                    <History class="w-10 h-10 text-ink-300 mx-auto" />
-                    <p class="text-sm font-semibold text-ink-600">
-                        Tidak ada transaksi yang cocok dengan pencarian Anda.
-                    </p>
-                </div>
-            </template>
-
-            <template v-else>
-                <div
-                    v-for="group in groupedTransactions"
-                    :key="group.dateLabel"
-                    class="space-y-3"
-                >
-                    <!-- Date Header & Daily Total -->
-                    <div class="flex items-center justify-between px-1">
-                        <h3 class="font-display font-bold text-sm text-ink-900">
-                            {{ group.dateLabel }}
-                        </h3>
-                        <span
-                            class="font-mono-money font-bold text-xs"
-                            :class="
-                                compareDecimal(group.dailyTotal, '0.00') >= 0
-                                    ? 'text-violet-600'
-                                    : 'text-rose-500'
-                            "
-                        >
-                            {{
-                                compareDecimal(group.dailyTotal, "0.00") >= 0
-                                    ? "+ "
-                                    : "- "
-                            }}
-                            {{
-                                formatRupiah(group.dailyTotal.replace(/^-/, ""))
-                            }}
-                        </span>
-                    </div>
-
-                    <!-- Transaction Card Item -->
-                    <div class="space-y-2">
-                        <div
-                            v-for="tx in group.transactions"
-                            :key="tx.id"
-                            class="transaction-row bg-paper-0 border border-line-200/80 rounded-2xl p-4 shadow-soft hover:shadow-card transition-all group"
-                        >
-                            <div
-                                class="transaction-summary flex items-center gap-3.5"
-                            >
-                                <div
-                                    class="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 shadow-soft"
-                                    :class="
-                                        tx.type === 'transfer'
-                                            ? 'bg-sky-100 text-sky-700'
-                                            : tx.type === 'income'
-                                              ? 'bg-accent text-on-accent'
-                                              : 'bg-rose-500 text-bg'
-                                    "
-                                >
-                                    <component
-                                        :is="
-                                            tx.type === 'transfer'
-                                                ? ArrowLeftRight
-                                                : getCategoryIcon(
-                                                      tx.category?.name,
-                                                  )
-                                        "
-                                        class="w-5 h-5 stroke-[2.2]"
-                                    />
-                                </div>
-
-                                <div>
-                                    <h4
-                                        class="font-display font-bold text-sm text-ink-900 group-hover:text-violet-600 transition-colors"
-                                    >
-                                        {{
-                                            tx.note ||
-                                            (tx.type === "transfer"
-                                                ? "Transfer antar dompet"
-                                                : tx.category?.name ||
-                                                  "Transaksi")
-                                        }}
-                                    </h4>
-                                    <p class="text-xs text-ink-600 font-medium">
-                                        <template v-if="tx.type === 'transfer'">
-                                            <span class="text-sky-700"
-                                                >Transfer</span
-                                            >
-                                            <span aria-hidden="true"> · </span>
-                                            {{
-                                                tx.account?.name ||
-                                                "Dompet asal"
-                                            }}
-                                            <span
-                                                class="px-1 text-sky-700"
-                                                aria-label="ke"
-                                                >→</span
-                                            >
-                                            {{
-                                                tx.related_account?.name ||
-                                                "Dompet tujuan"
-                                            }}
-                                        </template>
-                                        <template v-else>
-                                            {{
-                                                tx.purpose_label ||
-                                                tx.category?.name ||
-                                                "Umum"
-                                            }}
-                                            •
-                                            {{ tx.account?.name || "Dompet" }}
-                                        </template>
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div class="transaction-details">
-                                <div
-                                    class="font-mono-money font-bold text-sm sm:text-base text-right"
-                                    :class="
-                                        tx.type === 'transfer'
-                                            ? 'text-sky-700'
-                                            : tx.type === 'income'
-                                              ? 'text-violet-600'
-                                              : 'text-rose-500'
-                                    "
-                                >
-                                    {{
-                                        tx.type === "transfer"
-                                            ? ""
-                                            : tx.type === "income"
-                                              ? "+ "
-                                              : "- "
-                                    }}
-                                    {{ formatRupiah(tx.amount) }}
-                                </div>
-
-                                <div class="transaction-actions">
-                                    <router-link
-                                        v-if="!tx.financial_purpose"
-                                        :to="`/transactions/${tx.id}/edit`"
-                                        @click.stop
-                                        class="p-1.5 text-ink-400 hover:text-violet-600 rounded-lg hover:bg-violet-50"
-                                        title="Edit transaksi"
-                                        aria-label="Edit transaksi"
-                                    >
-                                        <Pencil class="w-4 h-4" />
-                                    </router-link>
-                                    <button
-                                        v-if="!tx.financial_purpose"
-                                        type="button"
-                                        @click.stop="duplicateTransaction(tx)"
-                                        class="p-1.5 text-ink-400 hover:text-violet-600 rounded-lg hover:bg-violet-50"
-                                        title="Duplikat transaksi"
-                                        aria-label="Duplikat transaksi"
-                                    >
-                                        <Copy class="w-4 h-4" />
-                                    </button>
-                                    <router-link
-                                        v-if="tx.is_locked"
-                                        :to="transactionLink(tx)"
-                                        @click.stop
-                                        class="p-1.5 text-ink-400 hover:text-violet-600 rounded-lg hover:bg-violet-50"
-                                        title="Kelola di halaman asalnya"
-                                        aria-label="Kelola di halaman asalnya"
-                                    >
-                                        <ExternalLink class="w-4 h-4" />
-                                    </router-link>
-                                    <button
-                                        v-else
-                                        type="button"
-                                        @click.stop="openDeleteModal(tx)"
-                                        class="p-1.5 text-ink-400 hover:text-rose-500 rounded-lg hover:bg-rose-50"
-                                        title="Hapus transaksi"
-                                        aria-label="Hapus transaksi"
-                                    >
-                                        <Trash2 class="w-4 h-4" />
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </template>
-        </div>
-
-        <!-- MODAL KONFIRMASI HAPUS TRANSAKSI (Bersih dari modifier @click.stop.prevent) -->
-        <div
-            v-if="isDeleteModalOpen"
-            v-dialog="
-                () => {
-                    isDeleteModalOpen = false;
-                }
-            "
-            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-            <div
-                class="w-full max-w-sm bg-paper-0 border border-line-200 rounded-3xl p-6 shadow-card space-y-4 text-center animate-in fade-in zoom-in-95 duration-150"
-            >
-                <div
-                    class="w-12 h-12 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center mx-auto"
-                >
-                    <AlertTriangle class="w-6 h-6" />
-                </div>
-
-                <div>
-                    <h3 class="font-display font-bold text-base text-ink-900">
-                        Hapus Transaksi?
-                    </h3>
-                    <p class="text-xs text-ink-600 mt-1">
-                        Transaksi
-                        <span class="font-bold text-ink-900">{{
-                            transactionToDelete?.note ||
-                            transactionToDelete?.category?.name ||
-                            "ini"
-                        }}</span>
-                        akan dihapus dan saldo dompet akan dikembalikan.
-                    </p>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2 pt-2">
-                    <button
-                        type="button"
-                        @click="closeDeleteModal"
-                        class="py-2.5 bg-base-50 text-ink-600 font-semibold text-xs rounded-xl hover:bg-base-100 transition-colors cursor-pointer"
-                    >
-                        Batal
-                    </button>
-
-                    <button
-                        type="button"
-                        @click="handleDelete"
-                        :disabled="isDeleting"
-                        class="py-2.5 bg-rose-500 text-bg font-semibold text-xs rounded-xl shadow-soft hover:bg-rose-600 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                        <Loader2
-                            v-if="isDeleting"
-                            class="w-3.5 h-3.5 animate-spin"
-                        />
-                        <span>{{
-                            isDeleting ? "Menghapus..." : "Ya, Hapus"
-                        }}</span>
-                    </button>
-                </div>
+            <div v-else-if="groupedTransactions.length === 0" class="card">
+                <EmptyState v-if="hasFilters" art="search" title="Gak ketemu nih" text="Coba kata kunci lain atau longgarkan filternya.">
+                    <button type="button" class="btn btn-secondary btn-sm" @click="resetFilters">Reset filter</button>
+                </EmptyState>
+                <EmptyState v-else art="list" title="Belum ada catatan" text="Catat pengeluaran pertamamu, kopi pagi juga dihitung.">
+                    <router-link to="/transactions/create" class="btn btn-primary btn-sm"><Plus aria-hidden="true" />Catat sekarang</router-link>
+                </EmptyState>
             </div>
+
+            <section v-for="group in groupedTransactions" v-else :key="group.dateLabel" class="activity-group">
+                <header class="activity-day">
+                    <h2>{{ group.dateLabel }}</h2>
+                    <span class="money" :class="compareDecimal(group.dailyTotal, '0.00') >= 0 ? 'money-pos' : 'text-muted'">
+                        {{ compareDecimal(group.dailyTotal, "0.00") >= 0 ? "+" : "−" }}{{ formatRupiah(group.dailyTotal.replace(/^-/, ""), 0) }}
+                    </span>
+                </header>
+                <ul class="card card-tight list activity-card">
+                    <li v-for="tx in group.transactions" :key="tx.id" class="list-row activity-row">
+                        <router-link :to="transactionLink(tx)" class="activity-row-link">
+                            <span class="cat-badge" :style="txStyle(tx)">{{ txBadge(tx) }}</span>
+                            <span class="list-row-main">
+                                <span class="list-row-title">{{ txTitle(tx) }}</span>
+                                <span class="list-row-meta">{{ txMeta(tx) }}</span>
+                            </span>
+                            <span class="list-row-amount" :class="amountClass(tx)">{{ txAmount(tx) }}</span>
+                        </router-link>
+                        <div class="activity-actions">
+                            <button v-if="!tx.financial_purpose" type="button" class="icon-btn is-sm hidden sm:inline-grid" title="Duplikat transaksi" aria-label="Duplikat transaksi" @click="duplicateTransaction(tx)"><Copy aria-hidden="true" /></button>
+                            <router-link v-if="tx.is_locked" :to="transactionLink(tx)" class="icon-btn is-sm" title="Kelola di halaman asalnya" aria-label="Kelola di halaman asalnya"><ExternalLink aria-hidden="true" /></router-link>
+                            <button v-else type="button" class="icon-btn is-sm is-danger" title="Hapus transaksi" aria-label="Hapus transaksi" @click="openDeleteModal(tx)"><Trash2 aria-hidden="true" /></button>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
+            <button v-if="page < lastPage" type="button" :disabled="isLoading" class="btn btn-secondary mx-auto" @click="fetchTransactions(true)">
+                {{ isLoading ? "Memuat…" : "Muat lebih banyak" }}
+            </button>
         </div>
-        <button
-            v-if="page < lastPage"
-            :disabled="isLoading"
-            @click="fetchTransactions(true)"
-            class="primary-button mx-auto"
-        >
-            {{ isLoading ? "Memuat…" : "Muat transaksi berikutnya" }}
-        </button>
+
+        <Sheet :open="isDeleteModalOpen" title="Hapus transaksi ini?" @close="closeDeleteModal">
+            <p class="text-sm text-muted">
+                <b class="text-ink">{{ transactionToDelete?.note || transactionToDelete?.category?.name || "Transaksi ini" }}</b>
+                bakal dihapus dan saldo dompetnya dikembalikan.
+            </p>
+            <template #footer>
+                <button type="button" class="btn btn-secondary" @click="closeDeleteModal">Gak jadi</button>
+                <button type="button" class="btn btn-danger" :disabled="isDeleting" @click="handleDelete">
+                    <Loader2 v-if="isDeleting" class="animate-spin" aria-hidden="true" />{{ isDeleting ? "Menghapus…" : "Ya, hapus" }}
+                </button>
+            </template>
+        </Sheet>
     </div>
 </template>
 
 <style scoped>
-.no-scrollbar::-webkit-scrollbar {
-    display: none;
+.activity-switch { width: auto; }
+.activity-switch .seg-item { gap: 6px; display: inline-flex; align-items: center; }
+.activity-filters { display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 1024px) {
+    .activity-filters { flex-direction: row-reverse; align-items: center; justify-content: space-between; }
+    .activity-filters .search-field { width: 320px; flex: none; }
 }
-.no-scrollbar {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+.activity-chip-rail { display: flex; gap: 8px; overflow-x: auto; }
+.activity-list { display: flex; flex-direction: column; gap: 22px; }
+.activity-group { display: flex; flex-direction: column; gap: 8px; }
+.activity-day { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 4px; }
+.activity-day h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.activity-day .money { font-size: 13px; font-weight: 600; }
+.activity-card { padding-top: 4px; padding-bottom: 4px; margin: 0; }
+.activity-row { padding: 0; gap: 4px; }
+.activity-row-link { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 10px 0; color: inherit; text-decoration: none; border-radius: 12px; }
+.activity-row-link:hover .list-row-title { color: var(--accent-ink); }
+.activity-actions { display: flex; gap: 2px; flex: none; }
+@media (hover: hover) and (min-width: 768px) {
+    .activity-actions { opacity: 0; transition: opacity 160ms var(--ease); }
+    .activity-row:hover .activity-actions, .activity-row:focus-within .activity-actions { opacity: 1; }
 }
 
-.activity-header-actions { display:flex;align-items:center;gap:10px; }
-.activity-view-switch { display:inline-flex;align-items:center;gap:3px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--surface-muted); }
-.activity-view-switch button { display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 13px;border:0;border-radius:10px;color:var(--ink-muted);background:transparent;font-size:12px;font-weight:700;transition:color .18s ease,background .18s ease,box-shadow .18s ease; }
-.activity-view-switch button:hover { color:var(--ink); }
-.activity-view-switch button.is-active { color:var(--positive);background:var(--accent-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 20%,transparent); }
-.activity-calendar { overflow:hidden;border:1px solid var(--line);border-radius:var(--radius-panel);background:var(--surface);box-shadow:var(--shadow-card); }
-.activity-calendar-toolbar { display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line); }
-.activity-calendar-toolbar h2 { margin:0;text-align:center;text-transform:capitalize;font-size:16px;font-weight:750;letter-spacing:-.02em; }
-.activity-calendar-nav { display:grid;place-items:center;width:44px;height:44px;border:1px solid transparent;border-radius:14px;color:var(--ink-soft);background:transparent;transition:background .18s ease,color .18s ease,border-color .18s ease; }
-.activity-calendar-nav:hover { color:var(--positive);border-color:var(--line);background:var(--surface-muted); }
-.activity-calendar-stats { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px 18px;border-bottom:1px solid var(--line); }
-.activity-calendar-stats > div { display:flex;flex-direction:column;gap:5px;min-width:0; }
-.activity-calendar-stats span { color:var(--ink-muted);font-size:11px;font-weight:550; }
-.activity-calendar-stats strong { overflow:hidden;color:var(--ink);font-size:clamp(14px,2vw,20px);font-weight:760;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums; }
-.activity-calendar-stats > div:first-child strong { color:var(--negative); }
-.activity-calendar-grid { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:16px 18px 10px; }
-.activity-calendar-weekday { display:grid;place-items:center;min-height:28px;color:var(--ink-muted);font-size:11px;font-weight:700; }
-.activity-calendar-blank { min-height:86px; }
-.activity-calendar-day { position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;min-height:86px;padding:9px;border:1px solid var(--line);border-radius:10px;color:var(--ink);background:var(--surface-muted);text-align:left;transition:transform .16s ease,border-color .16s ease,background .16s ease; }
-.activity-calendar-day:hover { transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 40%,var(--line)); }
-.activity-calendar-day[style*="calendar-spend-tint"] { background:var(--calendar-spend-tint); }
-.activity-calendar-day.is-selected { border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent); }
-.activity-calendar-day.is-today .activity-calendar-day-number { color:var(--positive); }
-.activity-calendar-day-number { font-size:12px;font-weight:700;line-height:1.1; }
-.activity-calendar-day-amount { max-width:100%;overflow:hidden;color:var(--ink);font-size:11px;font-weight:750;text-overflow:ellipsis;white-space:nowrap; }
-.activity-calendar-income-dot { display:inline-block;width:7px;height:7px;flex:none;border-radius:50%;background:var(--positive); }
-.activity-calendar-day > .activity-calendar-income-dot { position:absolute;top:11px;right:10px; }
-.activity-calendar-legend { display:flex;flex-wrap:wrap;gap:8px 18px;padding:0 18px 16px;color:var(--ink-muted);font-size:11px; }
-.activity-calendar-legend > span { display:inline-flex;align-items:center;gap:7px; }
-.activity-calendar-heat-key { width:18px;height:10px;border:1px solid color-mix(in srgb,var(--negative) 35%,var(--line));border-radius:4px;background:color-mix(in srgb,var(--negative) 28%,var(--surface)); }
-.activity-calendar-detail { padding:18px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface-muted) 75%,transparent); }
-.activity-calendar-detail-head { display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:12px; }
-.activity-calendar-kicker { color:var(--ink-muted);font-size:10px;font-weight:750;letter-spacing:.12em; }
-.activity-calendar-detail-head h3 { margin:4px 0 0;text-transform:capitalize;font-size:17px;font-weight:750; }
-.activity-calendar-detail-total { color:var(--negative);font-size:13px;white-space:nowrap; }
-.activity-calendar-empty { margin:0;padding:18px 12px;border:1px dashed var(--line);border-radius:14px;color:var(--ink-muted);font-size:13px;text-align:center; }
-.activity-calendar-transaction { display:flex;align-items:center;gap:11px;padding:11px 2px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none; }
-.activity-calendar-transaction:first-of-type { border-top:0; }
-.activity-calendar-transaction-icon { display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:12px;color:var(--ink-soft);background:var(--surface-muted); }
-.activity-calendar-transaction-icon.is-expense { color:var(--negative);background:var(--negative-soft); }
-.activity-calendar-transaction-icon.is-income { color:var(--positive);background:var(--positive-soft); }
-.activity-calendar-transaction-icon.is-transfer { color:var(--cyan);background:color-mix(in srgb,var(--cyan) 12%,transparent); }
-.activity-calendar-transaction-copy { display:flex;flex:1;flex-direction:column;gap:3px;min-width:0; }
-.activity-calendar-transaction-copy strong { overflow:hidden;font-size:12px;text-overflow:ellipsis;white-space:nowrap; }
-.activity-calendar-transaction-copy small { color:var(--ink-muted);font-size:11px; }
-.activity-calendar-transaction-amount { flex:none;font-size:12px;white-space:nowrap; }
-.activity-calendar-transaction-amount.is-expense { color:var(--negative); }
-.activity-calendar-transaction-amount.is-income { color:var(--positive); }
-.activity-calendar-transaction-amount.is-transfer { color:var(--cyan); }
-.activity-calendar-loading { display:flex;align-items:center;justify-content:center;gap:9px;min-height:220px;color:var(--ink-muted);font-size:13px; }
-
+.activity-calendar { overflow: hidden; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); }
+.activity-calendar-toolbar { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line-2); }
+.activity-calendar-toolbar h2 { margin: 0; text-align: center; text-transform: capitalize; font-family: var(--ff-display); font-size: 16px; font-weight: 600; }
+.activity-calendar-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line-2); }
+.activity-calendar-stats > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.activity-calendar-stats span { color: var(--muted); font-size: 11px; }
+.activity-calendar-stats strong { overflow: hidden; font-size: clamp(14px, 2vw, 20px); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.activity-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; padding: 14px 16px 10px; }
+.activity-calendar-weekday { display: grid; place-items: center; min-height: 26px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.activity-calendar-blank, .activity-calendar-skeleton { min-height: 80px; border-radius: 12px; }
+.activity-calendar-day { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; min-width: 0; min-height: 80px; padding: 8px; border: 1px solid var(--line-2); border-radius: 12px; color: var(--ink); background: var(--surface-2); text-align: left; transition: transform 160ms var(--ease), border-color 160ms var(--ease); }
+.activity-calendar-day:hover { border-color: var(--line-strong); }
+.activity-calendar-day[style*="calendar-spend-tint"] { background: var(--calendar-spend-tint); }
+.activity-calendar-day.is-selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.activity-calendar-day.is-today .activity-calendar-day-number { color: var(--accent-ink); }
+.activity-calendar-day-number { font-size: 12px; font-weight: 600; }
+.activity-calendar-day-amount { max-width: 100%; overflow: hidden; font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.activity-calendar-income-dot { display: inline-block; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--pos); }
+.activity-calendar-day > .activity-calendar-income-dot { position: absolute; top: 10px; right: 9px; }
+.activity-calendar-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0 16px 14px; color: var(--muted); font-size: 11px; }
+.activity-calendar-legend > span { display: inline-flex; align-items: center; gap: 7px; }
+.activity-calendar-heat-key { width: 18px; height: 10px; border-radius: 4px; background: color-mix(in srgb, var(--neg) 35%, var(--surface)); }
+.activity-calendar-detail { padding: 16px; border-top: 1px solid var(--line-2); }
+.activity-calendar-detail-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+.activity-calendar-detail-head h3 { margin: 0; text-transform: capitalize; font-family: var(--ff-display); font-size: 16px; font-weight: 600; }
+.activity-calendar-empty { margin: 0; padding: 18px 12px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); font-size: 13px; text-align: center; }
 @media (max-width: 640px) {
-    .activity-header-actions { width:100%;align-items:stretch;flex-direction:column-reverse; }
-    .activity-header-actions > a { align-self:stretch!important; }
-    .activity-view-switch { display:grid;grid-template-columns:1fr 1fr;width:100%; }
-    .activity-view-switch button { min-height:44px; }
-    .activity-calendar { border-radius:18px; }
-    .activity-calendar-toolbar { grid-template-columns:40px minmax(0,1fr) 40px;gap:8px;padding:12px; }
-    .activity-calendar-toolbar h2 { font-size:15px; }
-    .activity-calendar-nav { width:40px;height:40px; }
-    .activity-calendar-stats { gap:8px;padding:12px; }
-    .activity-calendar-stats span { font-size:11px; }
-    .activity-calendar-stats strong { font-size:14px; }
-    .activity-calendar-grid { gap:4px;padding:12px 10px 8px; }
-    .activity-calendar-weekday { min-height:24px;font-size:10px; }
-    .activity-calendar-blank { min-height:60px; }
-    .activity-calendar-day { min-height:60px;padding:7px 6px;border-radius:10px; }
-    .activity-calendar-day-number { font-size:11px; }
-    .activity-calendar-day-amount { font-size:10px; }
-    .activity-calendar-day > .activity-calendar-income-dot { top:8px;right:7px;width:6px;height:6px; }
-    .activity-calendar-legend { gap:7px 12px;padding:0 12px 12px;font-size:10px; }
-    .activity-calendar-detail { padding:14px 12px; }
+    .activity-calendar-stats { gap: 8px; padding: 12px; }
+    .activity-calendar-stats strong { font-size: 14px; }
+    .activity-calendar-grid { gap: 4px; padding: 10px 8px 8px; }
+    .activity-calendar-blank, .activity-calendar-skeleton, .activity-calendar-day { min-height: 56px; }
+    .activity-calendar-day { padding: 6px 5px; border-radius: 10px; }
+    .activity-calendar-day-amount { font-size: 9.5px; }
+    .activity-calendar-day > .activity-calendar-income-dot { top: 7px; right: 6px; width: 6px; height: 6px; }
+    .activity-calendar-legend { padding: 0 12px 12px; font-size: 10px; }
+    .activity-calendar-detail { padding: 14px 12px; }
 }
-
 @media (prefers-reduced-motion: reduce) {
-    .activity-view-switch button,.activity-calendar-nav,.activity-calendar-day { transition:none; }
-    .activity-calendar-day:hover { transform:none; }
+    .activity-calendar-day { transition: none; }
 }
 </style>

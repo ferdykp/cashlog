@@ -8,7 +8,7 @@ import api from "@/lib/axios";
 import { localMonth } from "@/utils/dates";
 import { compareDecimal, subtractDecimal } from "@/utils/decimal";
 import { formatCompact, formatRupiah, firstName, greeting } from "@/utils/formatters";
-import { accountTypeLabel, categoryStyle, creditAvailable, initials, shortDate, walletStyle } from "@/lib/ui";
+import { categoryStyle, initials, shortDate, walletCards, walletStyle } from "@/lib/ui";
 import { useTheme } from "@/composables/useTheme";
 import { useAccountStore } from "@/stores/account";
 import { useAuthStore } from "@/stores/auth";
@@ -66,27 +66,7 @@ const netParts = computed(() => {
 /* ── Wallet carousel ── */
 const walletAccounts = computed(() => accounts.value.filter((account) => !account.is_archived && ["cash", "bank", "ewallet", "credit_card"].includes(account.type)));
 const wallets = computed(() => {
-    const seen = {};
-    const cards = walletAccounts.value.map((account) => {
-        seen[account.type] = (seen[account.type] ?? -1) + 1;
-        const credit = creditAvailable(account);
-        const isCard = account.type === "credit_card";
-        return {
-            key: `a${account.id}`,
-            type: account.type,
-            typeLabel: isCard ? "Kartu kredit" : account.purpose === "savings" ? `${accountTypeLabel(account.type)} · tabungan` : accountTypeLabel(account.type),
-            name: isCard && credit !== null ? `Sisa limit ${account.name}` : account.name,
-            value: isCard ? (credit ?? account.credit_used ?? "0") : account.balance || "0",
-            note: isCard
-                ? compareDecimal(account.credit_used || "0", "0.00") > 0
-                    ? `Utang ${money(account.credit_used)}`
-                    : "Belum ada utang, mantap"
-                : account.purpose === "savings"
-                  ? "Uang tabungan, jangan dipakai jajan"
-                  : "Siap dipakai",
-            style: walletStyle(account.type, seen[account.type]),
-        };
-    });
+    const cards = walletCards(walletAccounts.value);
     if (compareDecimal(investmentTotal.value, "0.00") > 0)
         cards.push({ key: "inv", type: "investment", typeLabel: "Investasi", name: "Semua investasimu", value: investmentTotal.value, note: "Emas, reksa dana, dan lainnya", style: walletStyle("investment") });
     return cards;

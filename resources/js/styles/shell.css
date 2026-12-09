@@ -196,6 +196,18 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.topbar-title {
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 200ms var(--ease), transform 200ms var(--ease);
+}
+.topbar.is-scrolled .topbar-title {
+    opacity: 1;
+    transform: none;
+}
+.topbar.is-scrolled {
+    border-bottom: 1px solid var(--line-2);
+}
 
 /* ── Floating bottom nav ── */
 .bottom-nav {

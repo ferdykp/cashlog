@@ -9,6 +9,11 @@ import { useNotificationStore } from "@/stores/notification";
 import { formatRupiah } from "@/utils/formatters";
 import AnimatedMoney from "@/components/AnimatedMoney.vue";
 import MoneyInput from "@/components/MoneyInput.vue";
+import PageHeader from "@/components/ui/PageHeader.vue";
+import EmptyState from "@/components/ui/EmptyState.vue";
+import Sheet from "@/components/ui/Sheet.vue";
+import { categoryStyle, initials } from "@/lib/ui";
+import { compareDecimal, subtractDecimal } from "@/utils/decimal";
 import {
     Plus,
     Target,
@@ -34,7 +39,9 @@ const {
     totalBudgetLimit,
     totalBudgetSpent,
     totalBudgetPercentage,
+    totalBudgetRemaining,
 } = storeToRefs(budgetStore);
+const monthLabel = computed(() => new Date(`${currentMonth.value}-01T00:00:00`).toLocaleDateString("id-ID", { month: "long", year: "numeric" }));
 const { categories } = storeToRefs(categoryStore);
 
 // Month Picker State
@@ -202,366 +209,110 @@ async function handleDeleteBudget() {
 </script>
 
 <template>
-    <div class="app-page page-shell space-y-6 font-body">
-        <!-- Header Halaman -->
-        <div class="flex items-center justify-between">
-            <h1
-                class="font-display text-2xl md:text-3xl font-bold text-ink-900"
-            >
-                Anggaran bulanan
-            </h1>
+    <div class="app-page budget-page">
+        <PageHeader title="Anggaran" :subtitle="`Jatah belanja ${monthLabel}, tinggal ${remainingDaysInMonth} hari lagi.`">
+            <button type="button" class="btn btn-primary" @click="openModal()"><Plus aria-hidden="true" />Atur jatah</button>
+        </PageHeader>
 
-            <button
-                type="button"
-                @click="openModal()"
-                class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-accent text-on-accent rounded-2xl font-bold text-sm shadow-violet btn-bounce cursor-pointer"
-            >
-                <Plus class="w-4 h-4 stroke-[2.5]" />
-                <span>Buat anggaran</span>
-            </button>
+        <section class="card card-lg budget-hero" aria-label="Ringkasan jatah bulan ini">
+            <div class="stat">
+                <span class="stat-label">Sudah kepakai</span>
+                <span class="stat-value is-xl money"><AnimatedMoney :value="totalBudgetSpent" /></span>
+                <span class="text-sm text-muted">dari <b class="money text-ink">{{ formatRupiah(totalBudgetLimit, 0) }}</b></span>
+            </div>
+            <div class="budget-hero-side">
+                <p class="budget-hero-note">
+                    <template v-if="!budgets.length">Belum ada jatah bulan ini.</template>
+                    <template v-else-if="compareDecimal(totalBudgetRemaining, '0.00') > 0">Masih ada <b class="money">{{ formatRupiah(totalBudgetRemaining, 0) }}</b>, aman kok.</template>
+                    <template v-else>Jatahnya udah habis, rem dulu ya.</template>
+                </p>
+                <div class="meter is-lg" :class="totalBudgetPercentage > 100 ? 'is-over' : totalBudgetPercentage >= 80 ? 'is-warn' : ''" role="progressbar" :aria-valuenow="totalBudgetPercentage" aria-valuemin="0" aria-valuemax="100" aria-label="Total jatah terpakai">
+                    <i :style="{ transform: `scaleX(${Math.min(100, totalBudgetPercentage) / 100})` }" />
+                </div>
+                <div class="flex justify-between text-xs text-muted"><span>{{ totalBudgetPercentage }}% terpakai</span><span>{{ budgets.length }} kategori</span></div>
+            </div>
+        </section>
+
+        <div v-if="isLoading" class="budget-grid">
+            <div v-for="i in 4" :key="i" class="card"><div class="skeleton-row"><i class="skeleton-block skeleton-dot" /><span class="skeleton-copy"><i class="skeleton-block skeleton-line" style="width: 50%" /><i class="skeleton-block skeleton-line" style="width: 30%; height: 8px" /></span></div><i class="skeleton-block skeleton-line mt-3" style="height: 8px" /></div>
         </div>
 
-        <!-- Hero Banner Card -->
-        <div
-            class="bg-violet-100/70 border border-violet-200/50 rounded-3xl p-6 sm:p-8 shadow-soft flex flex-col md:flex-row md:items-center justify-between gap-6"
-        >
-            <div class="space-y-2">
-                <span class="text-xs font-semibold text-ink-600 block">
-                    Total Pengeluaran / Anggaran
-                </span>
-                <div class="flex items-baseline gap-2 flex-wrap">
-                    <span
-                        class="font-mono-money font-black text-3xl sm:text-4xl text-violet-600"
-                    >
-                        <AnimatedMoney :value="totalBudgetSpent" />
+        <div v-else-if="budgets.length === 0" class="card card-lg">
+            <EmptyState art="budget" title="Belum ada jatah belanja" text="Kasih batas per kategori biar tahu kapan harus ngerem.">
+                <button type="button" class="btn btn-primary btn-sm" @click="openModal()"><Plus aria-hidden="true" />Atur jatah pertama</button>
+                <button type="button" class="btn btn-secondary btn-sm" :disabled="isCopying" @click="copyPreviousMonth">{{ isCopying ? "Menyalin…" : "Salin dari bulan lalu" }}</button>
+            </EmptyState>
+        </div>
+
+        <ul v-else class="budget-grid stagger">
+            <li v-for="b in budgets" :key="b.id" class="card budget-card cat-tone" :style="categoryStyle(b.category?.color)">
+                <div class="budget-card-head">
+                    <span class="cat-badge">{{ initials(b.category?.name || "?") }}</span>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="budget-card-title">{{ b.category?.name }}</h3>
+                        <span v-if="b.percentage > 100" class="badge badge-neg" role="status"><AlertTriangle aria-hidden="true" />Lewat batas</span>
+                        <span v-else-if="b.percentage >= 80" class="badge badge-warn" role="status">Hampir habis</span>
+                        <span v-else class="text-xs text-muted">{{ Math.round(b.percentage) }}% terpakai</span>
+                    </div>
+                    <div class="budget-card-actions">
+                        <button type="button" class="icon-btn is-sm" :aria-label="`Ubah jatah ${b.category?.name || ''}`" @click="openModal(b)"><Pencil aria-hidden="true" /></button>
+                        <button type="button" class="icon-btn is-sm is-danger" :aria-label="`Hapus jatah ${b.category?.name || ''}`" @click="confirmDeleteBudget(b)"><Trash2 aria-hidden="true" /></button>
+                    </div>
+                </div>
+                <div class="meter is-lg" :class="b.percentage > 100 ? 'is-over' : b.percentage >= 80 ? 'is-warn' : ''" role="progressbar" :aria-valuenow="Math.round(b.percentage)" aria-valuemin="0" aria-valuemax="100" :aria-label="`${b.category?.name} terpakai ${Math.round(b.percentage)}%`">
+                    <i :style="{ transform: `scaleX(${Math.min(100, b.percentage) / 100})` }" />
+                </div>
+                <div class="budget-card-foot">
+                    <span class="money" :class="{ 'money-neg': compareDecimal(b.spent_amount, b.amount_limit) > 0 }">{{ formatRupiah(b.spent_amount, 0) }}</span>
+                    <span class="text-muted">
+                        <template v-if="compareDecimal(b.amount_limit, b.spent_amount) > 0">sisa {{ formatRupiah(subtractDecimal(b.amount_limit, b.spent_amount), 0) }}</template>
+                        <template v-else>dari {{ formatRupiah(b.amount_limit, 0) }}</template>
                     </span>
-                    <span
-                        class="font-mono-money font-extrabold text-xl sm:text-2xl text-ink-900"
-                    >
-                        / <AnimatedMoney :value="totalBudgetLimit" />
-                    </span>
                 </div>
-            </div>
+            </li>
+        </ul>
 
-            <div class="w-full md:w-72 space-y-2">
-                <div
-                    class="flex items-center justify-between text-xs font-bold text-ink-600"
-                >
-                    <span>Tersisa {{ remainingDaysInMonth }} Hari</span>
-                    <span>{{ totalBudgetPercentage }}% Terpakai</span>
-                </div>
-                <div
-                    class="w-full bg-violet-200/60 h-3 rounded-full overflow-hidden"
-                >
-                    <div
-                        class="bg-accent h-full rounded-full transition-all duration-500"
-                        :style="{ width: `${totalBudgetPercentage}%` }"
-                    ></div>
-                </div>
-            </div>
-        </div>
-
-        <!-- List Cards Budget Per Kategori -->
-        <div class="space-y-4">
-            <template v-if="isLoading">
-                <div
-                    v-for="i in 3"
-                    :key="i"
-                    class="h-28 bg-paper-0 border border-line-200 rounded-3xl p-6 space-y-4 skeleton-surface"
-                >
-                    <div class="flex justify-between">
-                        <div class="w-32 h-5 bg-base-100 rounded"></div>
-                        <div class="w-24 h-5 bg-base-100 rounded"></div>
-                    </div>
-                    <div class="w-full h-3 bg-base-100 rounded-full"></div>
-                </div>
+        <Sheet :open="isModalOpen" :title="editingBudgetId ? 'Ubah jatah' : 'Atur jatah baru'" subtitle="Batas belanja per kategori untuk bulan ini." @close="isModalOpen = false">
+            <form id="budget-form" class="flex flex-col gap-4" @submit.prevent="handleSaveBudget">
+                <label class="field">
+                    <span>Kategori</span>
+                    <select v-model="form.category_id" required :disabled="!!editingBudgetId">
+                        <option value="" disabled>Pilih kategori pengeluaran</option>
+                        <option v-for="cat in categories.filter((c) => c.type === 'expense')" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                    </select>
+                </label>
+                <label class="field">
+                    <span>Batas sebulan</span>
+                    <MoneyInput v-model="formattedAmountLimit" required aria-label="Batas limit nominal" placeholder="0" class="money" />
+                </label>
+            </form>
+            <template #footer>
+                <button type="button" class="btn btn-secondary" @click="isModalOpen = false">Batal</button>
+                <button type="submit" form="budget-form" class="btn btn-primary" :disabled="isSubmitting"><Loader2 v-if="isSubmitting" class="animate-spin" aria-hidden="true" />Simpan jatah</button>
             </template>
+        </Sheet>
 
-            <template v-else-if="budgets.length === 0">
-                <div
-                    class="py-16 text-center bg-paper-0 border border-line-200 rounded-3xl space-y-3 shadow-soft"
-                >
-                    <Target class="w-10 h-10 text-ink-300 mx-auto" />
-                    <p class="text-sm font-semibold text-ink-600">
-                        Belum ada anggaran yang diset untuk bulan ini.
-                    </p>
-                    <button
-                        type="button"
-                        class="secondary-button mx-auto"
-                        :disabled="isCopying"
-                        @click="copyPreviousMonth"
-                    >
-                        {{
-                            isCopying
-                                ? "Menyalin..."
-                                : "Salin anggaran bulan lalu"
-                        }}
-                    </button>
-                </div>
+        <Sheet :open="isDeleteModalOpen" title="Hapus jatah ini?" @close="isDeleteModalOpen = false">
+            <p class="text-sm text-muted">Jatah buat <b class="text-ink">{{ budgetToDelete?.category?.name }}</b> bulan ini bakal dihapus. Transaksinya tetap aman.</p>
+            <template #footer>
+                <button type="button" class="btn btn-secondary" @click="isDeleteModalOpen = false">Gak jadi</button>
+                <button type="button" class="btn btn-danger" :disabled="isDeleting" @click="handleDeleteBudget"><Loader2 v-if="isDeleting" class="animate-spin" aria-hidden="true" />{{ isDeleting ? "Menghapus…" : "Ya, hapus" }}</button>
             </template>
-
-            <template v-else>
-                <div
-                    v-for="b in budgets"
-                    :key="b.id"
-                    class="bg-paper-0 border border-line-200 rounded-3xl p-6 shadow-soft hover:shadow-card transition-all space-y-4 group relative"
-                >
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-4">
-                            <div
-                                class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-soft"
-                                :style="{
-                                    backgroundColor: `${b.category?.color || '#6C4CF1'}18`,
-                                    color: b.category?.color || '#6C4CF1',
-                                }"
-                            >
-                                <component
-                                    :is="getCategoryIcon(b.category?.icon)"
-                                    class="w-6 h-6 stroke-[2.2]"
-                                />
-                            </div>
-
-                            <div class="min-w-0">
-                                <h3
-                                    class="font-display font-bold text-base md:text-lg text-ink-900"
-                                >
-                                    {{ b.category?.name }}
-                                </h3>
-                                <span
-                                    v-if="b.percentage > 100"
-                                    class="budget-status is-over"
-                                    role="status"
-                                >
-                                    <AlertTriangle class="h-3.5 w-3.5" />
-                                    Melebihi anggaran
-                                </span>
-                                <span
-                                    v-else-if="b.percentage >= 80"
-                                    class="budget-status is-near"
-                                    role="status"
-                                >
-                                    Mendekati batas
-                                </span>
-                            </div>
-                        </div>
-
-                        <div class="flex items-center gap-4">
-                            <div class="text-right">
-                                <span
-                                    class="font-mono-money font-black text-base md:text-lg block"
-                                    :class="
-                                        b.spent_amount > b.amount_limit
-                                            ? 'text-expense-600'
-                                            : 'text-ink-900'
-                                    "
-                                >
-                                    {{ formatRupiah(b.spent_amount) }}
-                                </span>
-                                <span
-                                    class="font-mono-money font-semibold text-xs md:text-sm text-ink-400 block"
-                                >
-                                    / {{ formatRupiah(b.amount_limit) }}
-                                </span>
-                            </div>
-
-                            <!-- Quick Action Edit & Delete -->
-                            <div
-                                class="action-controls flex items-center gap-1"
-                            >
-                                <button
-                                    @click="openModal(b)"
-                                    :aria-label="`Edit anggaran ${b.category?.name || ''}`"
-                                    :title="`Edit anggaran ${b.category?.name || ''}`"
-                                    class="p-1.5 text-ink-400 hover:text-violet-600 rounded-lg hover:bg-violet-50 cursor-pointer"
-                                >
-                                    <Pencil class="w-4 h-4" />
-                                </button>
-                                <button
-                                    @click="confirmDeleteBudget(b)"
-                                    :aria-label="`Hapus anggaran ${b.category?.name || ''}`"
-                                    :title="`Hapus anggaran ${b.category?.name || ''}`"
-                                    class="p-1.5 text-ink-400 hover:text-expense-600 rounded-lg hover:bg-expense-50 cursor-pointer"
-                                >
-                                    <Trash2 class="w-4 h-4" />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div
-                        class="w-full bg-violet-100 h-3 rounded-full overflow-hidden"
-                    >
-                        <div
-                            class="h-full rounded-full transition-all duration-500"
-                            :class="{
-                                'bg-emerald-500': b.percentage < 80,
-                                'bg-amber-500':
-                                    b.percentage >= 80 && b.percentage <= 100,
-                                'bg-rose-500': b.percentage > 100,
-                            }"
-                            :style="{
-                                width: `${Math.min(100, b.percentage)}%`,
-                            }"
-                        ></div>
-                    </div>
-                </div>
-            </template>
-        </div>
-
-        <!-- Modal Set / Edit anggaran -->
-        <div
-            v-if="isModalOpen"
-            v-dialog="
-                () => {
-                    isModalOpen = false;
-                }
-            "
-            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-            <div
-                class="w-full max-w-md bg-paper-0 border border-line-200 rounded-3xl shadow-card overflow-hidden animate-in fade-in zoom-in-95 duration-150"
-            >
-                <div
-                    class="px-6 py-4 border-b border-line-200 flex items-center justify-between"
-                >
-                    <h3 class="font-display font-bold text-base text-ink-900">
-                        {{
-                            editingBudgetId
-                                ? "Edit anggaran"
-                                : "Buat anggaran baru"
-                        }}
-                    </h3>
-                    <button
-                        @click="isModalOpen = false"
-                        class="p-1 text-ink-600 hover:text-ink-900 rounded-full cursor-pointer"
-                        aria-label="Tutup dialog"
-                    >
-                        <X class="w-5 h-5" />
-                    </button>
-                </div>
-
-                <form @submit.prevent="handleSaveBudget" class="p-6 space-y-4">
-                    <div class="space-y-1.5">
-                        <label
-                            class="block text-[11px] font-bold text-ink-300 "
-                        >
-                            KATEGORI PENGELUARAN
-                        </label>
-                        <select
-                            v-model="form.category_id"
-                            required
-                            aria-label="Kategori pengeluaran"
-                            :disabled="!!editingBudgetId"
-                            class="w-full px-4 h-11 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 text-xs font-semibold text-ink-900 focus:outline-none disabled:opacity-60"
-                        >
-                            <option value="" disabled>
-                                -- Pilih kategori pengeluaran --
-                            </option>
-                            <option
-                                v-for="cat in categories.filter(
-                                    (c) => c.type === 'expense',
-                                )"
-                                :key="cat.id"
-                                :value="cat.id"
-                            >
-                                {{ cat.name }}
-                            </option>
-                        </select>
-                    </div>
-
-                    <div class="space-y-1.5">
-                        <label
-                            class="block text-[11px] font-bold text-ink-300 "
-                        >
-                            BATAS LIMIT NOMINAL
-                        </label>
-                        <div class="relative flex items-center">
-                            <MoneyInput
-                                v-model="formattedAmountLimit"
-                                required
-                                aria-label="Batas limit nominal"
-                                placeholder="0"
-                                class="w-full px-4 h-11 border border-line-200 rounded-xl bg-paper-0 focus:border-violet-600 focus:outline-none text-sm font-mono-money font-extrabold text-ink-900"
-                            />
-                        </div>
-                    </div>
-
-                    <div class="pt-2 flex gap-2">
-                        <button
-                            type="button"
-                            @click="isModalOpen = false"
-                            class="flex-1 h-11 bg-base-50 text-ink-600 font-bold text-xs rounded-xl cursor-pointer"
-                        >
-                            Batal
-                        </button>
-                        <button
-                            type="submit"
-                            :disabled="isSubmitting"
-                            class="flex-1 h-11 bg-accent text-on-accent font-bold text-xs rounded-xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                        >
-                            <Loader2
-                                v-if="isSubmitting"
-                                class="w-4 h-4 animate-spin"
-                            />
-                            <span>Simpan anggaran</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- Modal Konfirmasi Hapus Budget -->
-        <div
-            v-if="isDeleteModalOpen"
-            v-dialog="
-                () => {
-                    isDeleteModalOpen = false;
-                }
-            "
-            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
-        >
-            <div
-                class="w-full max-w-sm bg-paper-0 border border-line-200 rounded-3xl p-6 shadow-card space-y-4 text-center animate-in fade-in zoom-in-95 duration-150"
-            >
-                <div
-                    class="w-12 h-12 rounded-full bg-expense-100 text-expense-600 flex items-center justify-center mx-auto"
-                >
-                    <AlertTriangle class="w-6 h-6" />
-                </div>
-                <div>
-                    <h3 class="font-display font-bold text-base text-ink-900">
-                        Hapus anggaran?
-                    </h3>
-                    <p class="text-xs text-ink-600 mt-1">
-                        Anggaran untuk kategori
-                        <span class="font-bold text-ink-900">{{
-                            budgetToDelete?.category?.name
-                        }}</span>
-                        akan dihapus dari alokasi bulan ini.
-                    </p>
-                </div>
-                <div class="grid grid-cols-2 gap-2 pt-2">
-                    <button
-                        @click="isDeleteModalOpen = false"
-                        class="py-2.5 bg-base-50 text-ink-600 font-semibold text-xs rounded-xl hover:bg-base-100 transition-colors cursor-pointer"
-                    >
-                        Batal
-                    </button>
-                    <button
-                        @click="handleDeleteBudget"
-                        :disabled="isDeleting"
-                        class="py-2.5 bg-expense-600 text-bg font-semibold text-xs rounded-xl shadow-soft hover:bg-expense-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                        <Loader2
-                            v-if="isDeleting"
-                            class="w-3.5 h-3.5 animate-spin"
-                        />
-                        <span>{{
-                            isDeleting ? "Menghapus..." : "Ya, Hapus"
-                        }}</span>
-                    </button>
-                </div>
-            </div>
-        </div>
+        </Sheet>
     </div>
 </template>
+
+<style scoped>
+.budget-hero { display: grid; gap: 20px; }
+@media (min-width: 768px) { .budget-hero { grid-template-columns: 1fr minmax(260px, 360px); align-items: end; } }
+.budget-hero-side { display: flex; flex-direction: column; gap: 10px; }
+.budget-hero-note { margin: 0; font-size: 14px; color: var(--ink-2); }
+.budget-grid { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 768px) { .budget-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.budget-card { display: flex; flex-direction: column; gap: 14px; }
+.budget-card-head { display: flex; align-items: center; gap: 12px; }
+.budget-card-title { margin: 0 0 3px; font-family: var(--ff-display); font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.budget-card-actions { display: flex; gap: 2px; }
+.budget-card-foot { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.budget-card-foot .money { font-weight: 600; font-size: 15px; }
+</style>
