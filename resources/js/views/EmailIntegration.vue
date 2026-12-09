@@ -147,7 +147,9 @@ function draftFor(item) {
             related_account_id: relatedAccountId
                 ? String(relatedAccountId)
                 : "",
-            direction: item.direction || "",
+            direction: ["incoming", "outgoing"].includes(item.direction)
+                ? item.direction
+                : "",
             type,
             amount: item.amount || "",
             date: item.date || "",
@@ -350,7 +352,7 @@ async function confirmImport(item) {
             related_account_id: draft.related_account_id
                 ? Number(draft.related_account_id)
                 : null,
-            direction: draft.direction || null,
+            direction: draft.type === "transfer" ? draft.direction : null,
             type: draft.type,
             amount: draft.amount,
             date: draft.date,

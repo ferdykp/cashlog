@@ -273,7 +273,7 @@ class EmailIntegrationController extends Controller
             'account_id' => ['required', 'integer'],
             'type' => ['required', 'in:income,expense,transfer'],
             'related_account_id' => ['nullable', 'required_if:type,transfer', 'integer', 'different:account_id'],
-            'direction' => ['nullable', 'required_if:type,transfer', 'in:incoming,outgoing'],
+            'direction' => [Rule::excludeIf(fn () => $request->input('type') !== 'transfer'), 'required', Rule::in(['incoming', 'outgoing'])],
             'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999999.99'],
             'date' => ['required', 'date_format:Y-m-d'],
             'note' => ['nullable', 'string', 'max:500'],

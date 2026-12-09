@@ -150,7 +150,7 @@ async function confirmEmailImport(item) {
             related_account_id: item.related_account_id
                 ? Number(item.related_account_id)
                 : null,
-            direction: item.direction || null,
+            direction: item.type === "transfer" ? item.direction : null,
             type: item.type,
             amount: item.amount,
             date: item.date,
@@ -576,7 +576,7 @@ async function fetchCashFlowData() {
             </div>
 
             <ul v-if="emailReviewItems.length" class="home-email-review-list">
-                <li v-for="(item, index) in emailReviewItems" :key="item.id" class="home-email-review-item">
+                <li v-for="item in emailReviewItems" :key="item.id" class="home-email-review-item">
                     <span class="home-email-review-item-icon" aria-hidden="true"><Mail /></span>
                     <span class="home-email-review-item-copy">
                         <b>{{ emailBankLabel(item.bank_code) }} · {{ emailTypeLabel(item.type, item.method) }}</b>
@@ -585,7 +585,6 @@ async function fetchCashFlowData() {
                     <span class="home-email-review-item-actions">
                         <strong>{{ item.amount ? privateMoney(item.amount) : "Nominal belum terbaca" }}</strong>
                         <router-link
-                            v-if="index === 0"
                             to="/settings/email"
                             class="home-email-review-link home-email-review-item-review"
                         >Tinjau sekarang<ChevronRight aria-hidden="true" /></router-link>
