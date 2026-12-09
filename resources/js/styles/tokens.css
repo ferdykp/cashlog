@@ -1,0 +1,121 @@
+/*
+ * Ledger design tokens. One set of names, two palettes.
+ * Dark ("Gelap berani") is the default; light swaps only ground, surfaces, ink and lines.
+ * Everything else in the app reads these variables, never raw hex values.
+ */
+:root,
+:root.dark {
+    color-scheme: dark;
+
+    /* Ground and surfaces */
+    --bg: #0a0c0f;
+    --panel: #111418;
+    --surface: #14171c;
+    --surface-2: #1d2128;
+    --surface-3: #262b33;
+    --line: #232831;
+    --line-2: #1a1e24;
+    --line-strong: #323844;
+
+    /* Ink */
+    --ink: #f3f5f7;
+    --ink-2: #c7cdd6;
+    --muted: #98a1ae;
+    --faint: #7d8693;
+
+    /* Accent: lime for primary actions, same lime for accent text on dark */
+    --accent: #c4f25a;
+    --accent-strong: #b3e443;
+    --on-accent: #0a0c0f;
+    --accent-ink: #c4f25a;
+    --accent-soft: rgba(196, 242, 90, 0.12);
+    --accent-ring: rgba(196, 242, 90, 0.16);
+
+    /* Money and status */
+    --pos: #c4f25a;
+    --pos-soft: rgba(196, 242, 90, 0.12);
+    --neg: #ff8f78;
+    --neg-soft: rgba(255, 143, 120, 0.14);
+    --warn: #f5c26b;
+    --warn-soft: rgba(245, 194, 107, 0.14);
+    --info: #9cc3e0;
+    --info-soft: rgba(156, 195, 224, 0.14);
+
+    /* Category tone: DB colours are tuned for light ground, lift them on dark */
+    --cat-mix: 52%;
+    --cat-soft: 16%;
+
+    /* Chrome */
+    --nav-bg: rgba(20, 23, 28, 0.92);
+    --nav-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --overlay: rgba(3, 5, 8, 0.66);
+    --sh-pop: 0 24px 64px rgba(0, 0, 0, 0.5);
+    --sh-card: none;
+    --skeleton: #1d2128;
+    --skeleton-hi: #262b33;
+
+    /* Wallet gradients (shared by both modes: they sit on their own colour) */
+    --grad-green: linear-gradient(135deg, #0e3b33 0%, #1d6b5a 60%, #2f8c6f 100%);
+    --grad-blue: linear-gradient(135deg, #0f2e4a 0%, #1f5f8b 60%, #3b8fc2 100%);
+    --grad-amber: linear-gradient(135deg, #33240f 0%, #6e4c1d 60%, #a8742b 100%);
+    --grad-slate: linear-gradient(135deg, #16191e 0%, #2a2f37 100%);
+    --grad-olive: linear-gradient(135deg, #1e2a14 0%, #3f5a1a 60%, #6e8f22 100%);
+    --grad-plum: linear-gradient(135deg, #2a1838 0%, #4e2f6b 60%, #7a52a3 100%);
+
+    /* Type and shape */
+    --ff-display: "Sora", "Inter", ui-sans-serif, system-ui, sans-serif;
+    --ff-body: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --r-xl: 28px;
+    --r-lg: 22px;
+    --r-md: 18px;
+    --r-sm: 14px;
+    --r-xs: 10px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --nav-h: 64px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+:root.light {
+    color-scheme: light;
+    --bg: #f3f5f2;
+    --panel: #fafbf9;
+    --surface: #ffffff;
+    --surface-2: #eef1ec;
+    --surface-3: #e4e8e1;
+    --line: #e1e5df;
+    --line-2: #ecefea;
+    --line-strong: #cdd3ca;
+
+    --ink: #0b0f0c;
+    --ink-2: #2a322c;
+    --muted: #59625b;
+    --faint: #687169;
+
+    --accent: #c4f25a;
+    --accent-strong: #b3e443;
+    --on-accent: #0a0c0f;
+    --accent-ink: #3d6b00;
+    --accent-soft: #e4f7c2;
+    --accent-ring: rgba(94, 154, 0, 0.18);
+
+    --pos: #2f7a10;
+    --pos-soft: #e4f7c2;
+    --neg: #b93a26;
+    --neg-soft: rgba(185, 58, 38, 0.1);
+    --warn: #8a5a00;
+    --warn-soft: rgba(217, 139, 0, 0.14);
+    --info: #2f5f86;
+    --info-soft: rgba(83, 111, 131, 0.13);
+
+    --cat-mix: 100%;
+    --cat-soft: 12%;
+
+    --nav-bg: rgba(255, 255, 255, 0.94);
+    --nav-shadow: 0 10px 30px rgba(11, 15, 12, 0.1);
+    --overlay: rgba(11, 15, 12, 0.38);
+    --sh-pop: 0 24px 60px rgba(11, 15, 12, 0.16);
+    --sh-card: 0 1px 2px rgba(11, 15, 12, 0.04);
+    --skeleton: #e8ece6;
+    --skeleton-hi: #f3f5f2;
+}

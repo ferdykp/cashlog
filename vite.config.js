@@ -35,9 +35,9 @@ export default defineConfig({
                 name: "Ledger — Personal Finance",
                 short_name: "Ledger",
                 description:
-                    "Kelola transaksi, budget, goals, tagihan, dan bukti pembayaran dalam satu tempat.",
-                theme_color: "#0b0f17",
-                background_color: "#0b0f17",
+                    "Catat uang masuk dan keluar, atur jatah belanja, dan pantau total hartamu.",
+                theme_color: "#0a0c0f",
+                background_color: "#0a0c0f",
                 display: "standalone",
                 orientation: "any",
                 start_url: "/dashboard",
@@ -68,13 +68,13 @@ export default defineConfig({
                 },
                 shortcuts: [
                     {
-                        name: "Tambah transaksi",
-                        short_name: "Tambah",
+                        name: "Catat transaksi",
+                        short_name: "Catat",
                         url: "/transactions/create",
                         icons: [{ src: "/pwa-192x192.png", sizes: "192x192" }],
                     },
                     {
-                        name: "Scan bukti",
+                        name: "Scan struk",
                         short_name: "Scan",
                         url: "/scan",
                         icons: [{ src: "/pwa-192x192.png", sizes: "192x192" }],

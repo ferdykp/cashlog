@@ -1,0 +1,142 @@
+/*
+ * Ledger UI: the one stylesheet entry. Order matters:
+ * tokens → Tailwind theme mapping → base → components → shell → pages.
+ */
+@import "tailwindcss";
+@import "./tokens.css";
+@import "./base.css" layer(base);
+@import "./components.css" layer(components);
+@import "./shell.css" layer(components);
+@import "./pages.css" layer(components);
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Semantic colours for utilities. `inline` makes utilities emit var(--x), so
+ * light/dark switching needs no rebuild. The legacy names (ink-900, paper-0,
+ * violet-600…) are kept as aliases so older markup follows the new palette.
+ */
+@theme inline {
+    --font-display: var(--ff-display);
+    --font-body: var(--ff-body);
+    --font-mono-money: var(--ff-display);
+
+    --color-bg: var(--bg);
+    --color-panel: var(--panel);
+    --color-surface: var(--surface);
+    --color-surface-2: var(--surface-2);
+    --color-surface-3: var(--surface-3);
+    --color-line: var(--line);
+    --color-line-2: var(--line-2);
+    --color-ink: var(--ink);
+    --color-ink-2: var(--ink-2);
+    --color-muted: var(--muted);
+    --color-faint: var(--faint);
+    --color-accent: var(--accent);
+    --color-accent-strong: var(--accent-strong);
+    --color-on-accent: var(--on-accent);
+    --color-accent-ink: var(--accent-ink);
+    --color-accent-soft: var(--accent-soft);
+    --color-pos: var(--pos);
+    --color-pos-soft: var(--pos-soft);
+    --color-neg: var(--neg);
+    --color-neg-soft: var(--neg-soft);
+    --color-warn: var(--warn);
+    --color-warn-soft: var(--warn-soft);
+    --color-info: var(--info);
+    --color-info-soft: var(--info-soft);
+
+    /* Legacy aliases */
+    --color-paper-0: var(--surface);
+    --color-paper-50: var(--surface-2);
+    --color-base-50: var(--bg);
+    --color-base-100: var(--surface-2);
+    --color-line-100: var(--line-2);
+    --color-line-200: var(--line);
+    --color-line-300: var(--line-strong);
+    --color-ink-50: var(--surface-2);
+    --color-ink-300: var(--faint);
+    --color-ink-400: var(--faint);
+    --color-ink-500: var(--muted);
+    --color-ink-600: var(--muted);
+    --color-ink-700: var(--ink-2);
+    --color-ink-800: var(--ink);
+    --color-ink-900: var(--ink);
+
+    --color-violet-50: var(--accent-soft);
+    --color-violet-100: var(--accent-soft);
+    --color-violet-200: var(--accent-soft);
+    --color-violet-300: var(--accent-ink);
+    --color-violet-500: var(--accent-ink);
+    --color-violet-600: var(--accent-ink);
+    --color-violet-700: var(--accent-ink);
+    --color-violet-800: var(--accent-ink);
+    --color-primary-100: var(--accent-soft);
+    --color-primary-600: var(--accent-ink);
+    --color-primary-700: var(--accent-ink);
+    --color-indigo-50: var(--accent-soft);
+    --color-indigo-100: var(--accent-soft);
+    --color-indigo-600: var(--accent-ink);
+    --color-indigo-700: var(--accent-ink);
+    --color-indigo-800: var(--accent-ink);
+    --color-lavender-50: var(--accent-soft);
+
+    --color-income-50: var(--pos-soft);
+    --color-income-100: var(--pos-soft);
+    --color-income-600: var(--pos);
+    --color-emerald-50: var(--pos-soft);
+    --color-emerald-100: var(--pos-soft);
+    --color-emerald-200: var(--pos-soft);
+    --color-emerald-500: var(--pos);
+    --color-emerald-600: var(--pos);
+    --color-emerald-700: var(--pos);
+    --color-emerald-800: var(--pos);
+    --color-emerald-900: var(--pos);
+    --color-mint-50: var(--pos-soft);
+
+    --color-expense-50: var(--neg-soft);
+    --color-expense-100: var(--neg-soft);
+    --color-expense-200: var(--neg-soft);
+    --color-expense-600: var(--neg);
+    --color-expense-700: var(--neg);
+    --color-coral-100: var(--neg-soft);
+    --color-coral-600: var(--neg);
+    --color-rose-50: var(--neg-soft);
+    --color-rose-100: var(--neg-soft);
+    --color-rose-200: var(--neg-soft);
+    --color-rose-300: var(--neg);
+    --color-rose-500: var(--neg);
+    --color-rose-600: var(--neg);
+    --color-rose-700: var(--neg);
+    --color-red-50: var(--neg-soft);
+    --color-red-200: var(--neg-soft);
+    --color-red-700: var(--neg);
+    --color-red-800: var(--neg);
+    --color-peach-50: var(--neg-soft);
+
+    --color-amber-50: var(--warn-soft);
+    --color-amber-100: var(--warn-soft);
+    --color-amber-200: var(--warn-soft);
+    --color-amber-500: var(--warn);
+    --color-amber-600: var(--warn);
+    --color-amber-700: var(--warn);
+    --color-amber-800: var(--warn);
+    --color-amber-900: var(--warn);
+
+    --color-sky-50: var(--info-soft);
+    --color-sky-100: var(--info-soft);
+    --color-sky-200: var(--info-soft);
+    --color-sky-700: var(--info);
+
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 18px;
+    --radius-xl: 18px;
+    --radius-2xl: 22px;
+    --radius-3xl: 28px;
+    --shadow-soft: var(--sh-card);
+    --shadow-card: var(--sh-card);
+    --shadow-violet: none;
+    --shadow-coral: none;
+}
+
