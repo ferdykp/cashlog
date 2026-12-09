@@ -77,3 +77,41 @@ export function normalizeMoneyInput(
         value: integer ? sign + integer + (fraction ? `.${fraction}` : "") : "",
     };
 }
+
+// Short money for tight spots and chart axes: "Rp 3,66 jt", "Rp 850 rb", "-Rp 1,2 M".
+export function formatCompact(amount) {
+    const value = Number(amount ?? 0);
+    if (!Number.isFinite(value)) return "Rp 0";
+    const sign = value < 0 ? "-" : "";
+    const abs = Math.abs(value);
+    const units = [
+        [1e12, "T"],
+        [1e9, "M"],
+        [1e6, "jt"],
+        [1e3, "rb"],
+    ];
+    for (const [size, label] of units) {
+        if (abs >= size) {
+            const scaled = abs / size;
+            const digits = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
+            let text = scaled.toFixed(digits);
+            if (digits) text = text.replace(/\.?0+$/, "");
+            text = text.replace(".", ",");
+            return `${sign}Rp ${text} ${label}`;
+        }
+    }
+    return `${sign}Rp ${Math.round(abs)}`;
+}
+
+// "Selamat pagi" etc. for the person's local clock.
+export function greeting(date = new Date()) {
+    const hour = date.getHours();
+    if (hour < 11) return "Selamat pagi";
+    if (hour < 15) return "Selamat siang";
+    if (hour < 19) return "Selamat sore";
+    return "Selamat malam";
+}
+
+export function firstName(name) {
+    return String(name || "").trim().split(/\s+/)[0] || "kamu";
+}

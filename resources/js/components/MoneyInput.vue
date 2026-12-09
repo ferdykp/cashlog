@@ -94,7 +94,7 @@ function update(event) {
             :value="display"
             @input="update"
             type="text"
-            inputmode="decimal"
+            :inputmode="$attrs.inputmode || 'decimal'"
             :style="{ paddingLeft: showPrefix ? '2.75rem' : '0.5rem' }"
         />
     </span>

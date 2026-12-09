@@ -48,3 +48,18 @@ test("print document uses the same Rupiah format", () => {
         /Rp 1\.250\.000,25/,
     );
 });
+
+test("compact money keeps Indonesian units and decimal comma", async () => {
+    const { formatCompact } = await import("../../resources/js/utils/formatters.js");
+    for (const [input, expected] of [
+        [0, "Rp 0"],
+        [850000, "Rp 850 rb"],
+        [3657700, "Rp 3,66 jt"],
+        [15000000, "Rp 15 jt"],
+        [-1240000, "-Rp 1,24 jt"],
+        ["2500000000", "Rp 2,5 M"],
+        [NaN, "Rp 0"],
+    ]) {
+        assert.equal(formatCompact(input), expected);
+    }
+});
