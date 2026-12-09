@@ -1,80 +1,70 @@
 <script setup>
-import { computed } from "vue";
-import { useRoute } from "vue-router";
-import { useAuthStore } from "@/stores/auth";
-import { useTheme } from "@/composables/useTheme";
-import Sidebar from "@/components/Sidebar.vue";
+import { computed, onMounted, onUnmounted, provide, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import NavRail from "@/components/shell/NavRail.vue";
+import BottomNav from "@/components/shell/BottomNav.vue";
+import MobileTopBar from "@/components/shell/MobileTopBar.vue";
+import QuickAddSheet from "@/components/shell/QuickAddSheet.vue";
+import MenuSheet from "@/components/shell/MenuSheet.vue";
 import PlanHubTabs from "@/components/PlanHubTabs.vue";
-import BrandMark from "@/components/BrandMark.vue";
-import { ChevronRight, Moon, Sun } from "@lucide/vue";
 
 const route = useRoute();
-const authStore = useAuthStore();
-const { isDark, toggleTheme } = useTheme();
-const pageTitle = computed(() => {
-    const titles = {
-        dashboard: "Beranda",
-        transactions: "Aktivitas",
-        "transactions.create": "Catat transaksi",
-        "transactions.edit": "Ubah transaksi",
-        accounts: "Dompet & akun",
-        "categories.index": "Kategori",
-        "budget.index": "Anggaran",
-        "goals.index": "Target simpanan",
-        "assets.index": "Aset & investasi",
-        "collaboration.index": "Keuangan bersama",
-        "report.index": "Laporan keuangan",
-        "settings.index": "Pengaturan",
-        scan: "Pindai bukti",
-        bills: "Tagihan rutin",
-        "settings.whatsapp": "WhatsApp",
-        "settings.email": "Integrasi email",
-    };
-    return titles[route.name] || "Keuangan pribadi";
-});
+const router = useRouter();
+const composer = ref(false);
+const menu = ref(false);
+provide("openMenu", () => (menu.value = true));
+provide("openComposer", () => (composer.value = true));
+// Full-screen flows (the composer) bring their own header and hide the nav.
+const focusMode = computed(() => Boolean(route.meta.focus));
+const ownHeader = computed(() => Boolean(route.meta.ownHeader) || focusMode.value);
+
+watch(
+    () => route.fullPath,
+    () => {
+        composer.value = false;
+        menu.value = false;
+    },
+);
+watch(
+    () => route.meta.title,
+    (title) => {
+        document.title = title ? `${title} · Ledger` : "Ledger";
+    },
+    { immediate: true },
+);
+
+// "N" opens the composer from anywhere on desktop, like a quick-add key.
+function onKey(event) {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    const tag = event.target?.tagName;
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || event.target?.isContentEditable) return;
+    if (document.querySelector("[aria-modal='true']")) return;
+    if (event.key === "n" || event.key === "N") {
+        event.preventDefault();
+        router.push("/transactions/create");
+    }
+}
+onMounted(() => window.addEventListener("keydown", onKey));
+onUnmounted(() => window.removeEventListener("keydown", onKey));
 </script>
+
 <template>
-    <div class="app-frame">
+    <div class="shell" :class="{ 'is-focus': focusMode }">
         <a href="#main-content" class="skip-link">Langsung ke konten</a>
-        <Sidebar />
-        <div class="app-main-shell">
-            <header class="ledger-desktop-header">
-                <div class="desktop-context">
-                    <BrandMark />
-                    <span>Ledger</span>
-                    <ChevronRight aria-hidden="true" />
-                    <strong>{{ pageTitle }}</strong>
-                </div>
-                <div class="desktop-header-actions">
-                    <button type="button" class="theme-toggle" @click="toggleTheme" :aria-label="isDark ? 'Beralih ke tema terang' : 'Beralih ke tema gelap'" :title="isDark ? 'Tema terang' : 'Tema gelap'">
-                        <Sun v-if="isDark" aria-hidden="true" />
-                        <Moon v-else aria-hidden="true" />
-                    </button>
-                    <span class="desktop-profile-name">{{ authStore.user?.name || "Akun Anda" }}</span>
-                    <router-link to="/settings" class="desktop-profile" :aria-label="`Pengaturan ${authStore.user?.name || 'akun'}`">
-                        {{ (authStore.user?.name || "A").charAt(0).toUpperCase() }}
-                    </router-link>
-                </div>
-            </header>
-            <main id="main-content" class="app-content" tabindex="-1">
-                <div class="app-content-inner">
-                    <PlanHubTabs />
-                    <router-view v-slot="{ Component, route }">
-                        <transition name="content-page" mode="out-in" appear>
-                            <component
-                                :is="Component"
-                                :key="
-                                    ['goals.index', 'assets.index'].includes(
-                                        route.name,
-                                    )
-                                        ? 'financial-workspace'
-                                        : route.path
-                                "
-                            />
-                        </transition>
-                    </router-view>
-                </div>
+        <NavRail class="hidden lg:flex" @more="menu = true" />
+        <div class="shell-main">
+            <MobileTopBar v-if="!ownHeader" class="lg:hidden" @menu="menu = true" />
+            <main id="main-content" class="shell-content" tabindex="-1">
+                <PlanHubTabs />
+                <router-view v-slot="{ Component, route: child }">
+                    <transition name="content-page" mode="out-in" appear>
+                        <component :is="Component" :key="child.path" />
+                    </transition>
+                </router-view>
             </main>
         </div>
+        <BottomNav v-if="!focusMode" class="lg:hidden" :composer-open="composer" @compose="composer = true" />
+        <QuickAddSheet :open="composer" @close="composer = false" />
+        <MenuSheet :open="menu" @close="menu = false" />
     </div>
 </template>

@@ -15,7 +15,8 @@ const Account = () => import("../views/Account.vue");
 const Category = () => import("../views/Category.vue");
 const TransactionHistory = () => import("../views/TransactionHistory.vue");
 const Budget = () => import("../views/Budget.vue");
-const Goal = () => import("../views/FinancialWorkspace.vue");
+const Goals = () => import("../views/Goals.vue");
+const Investments = () => import("../views/Investments.vue");
 const Report = () => import("../views/Report.vue");
 const Settings = () => import("../views/Settings.vue");
 const SmartImport = () => import("../views/SmartImport.vue");
@@ -67,13 +68,14 @@ const routes = [
             {
                 path: "dashboard",
                 name: "dashboard",
-                component: Dashboard, // Gunakan komponen yang diimpor langsung
+                component: Dashboard,
+                meta: { title: "Beranda", ownHeader: true },
             },
             {
                 path: "accounts",
                 name: "accounts",
                 component: Account,
-                meta: { requiresAuth: true },
+                meta: { requiresAuth: true, title: "Dompet" },
             },
             {
                 path: "/history",
@@ -83,23 +85,27 @@ const routes = [
                 path: "transactions",
                 name: "transactions",
                 component: TransactionHistory,
+                meta: { title: "Aktivitas" },
             },
             {
                 path: "transactions/:id/edit",
                 name: "transactions.edit",
                 component: TransactionCreate,
+                meta: { title: "Ubah transaksi", focus: true },
             },
-            { path: "scan", name: "scan", component: SmartImport },
-            { path: "bills", name: "bills", component: Bills },
+            { path: "scan", name: "scan", component: SmartImport, meta: { title: "Scan struk" } },
+            { path: "bills", name: "bills", component: Bills, meta: { title: "Tagihan" } },
             {
                 path: "settings/whatsapp",
                 name: "settings.whatsapp",
                 component: WhatsAppIntegration,
+                meta: { title: "WhatsApp" },
             },
             {
                 path: "settings/email",
                 name: "settings.email",
                 component: EmailIntegration,
+                meta: { title: "Email bank" },
             },
             { path: "budgets", redirect: "/budget" },
             { path: "reports", redirect: "/report" },
@@ -108,50 +114,51 @@ const routes = [
                 path: "transactions/create",
                 name: "transactions.create",
                 component: TransactionCreate,
-                meta: { requiresAuth: true },
+                meta: { requiresAuth: true, title: "Catat transaksi", focus: true },
             },
             {
                 path: "categories",
                 name: "categories.index",
                 component: Category,
-                meta: { requiresAuth: true },
+                meta: { requiresAuth: true, title: "Kategori" },
             },
             {
                 path: "budget",
                 name: "budget.index",
                 component: Budget,
-                meta: { requiresAuth: true },
+                meta: { requiresAuth: true, title: "Anggaran" },
             },
             {
                 path: "goals",
                 name: "goals.index",
-                component: Goal,
-                meta: { requiresAuth: true },
+                component: Goals,
+                meta: { requiresAuth: true, title: "Target" },
             },
             {
                 path: "investasi",
                 name: "assets.index",
-                component: Goal,
-                meta: { requiresAuth: true },
+                component: Investments,
+                meta: { requiresAuth: true, title: "Investasi" },
             },
             {
                 path: "kolaborasi",
                 name: "collaboration.index",
                 component: SharedWorkspace,
-                meta: { requiresAuth: true },
+                meta: { requiresAuth: true, title: "Keuangan bersama" },
             },
             { path: "assets", redirect: "/investasi" },
+
             {
                 path: "report",
                 name: "report.index",
                 component: Report,
-                meta: { requiresAuth: true },
+                meta: { requiresAuth: true, title: "Laporan" },
             },
             {
                 path: "settings",
                 name: "settings.index",
                 component: Settings,
-                meta: { requiresAuth: true },
+                meta: { requiresAuth: true, title: "Pengaturan" },
             },
         ],
     },
@@ -171,6 +178,8 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
     const authStore = useAuthStore();
+    // Old links opened investments as a tab of the goals page.
+    if (to.path === "/goals" && to.query.tab === "assets") return "/investasi";
 
     if ((to.meta.requiresAuth || to.meta.requiresGuest) && !authStore.user) {
         await authStore.fetchUser();
