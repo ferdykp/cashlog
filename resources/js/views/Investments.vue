@@ -6,6 +6,7 @@ import { localDate } from "@/utils/dates";
 import AnimatedMoney from "@/components/AnimatedMoney.vue";
 import MoneyInput from "@/components/MoneyInput.vue";
 import PageHeader from "@/components/ui/PageHeader.vue";
+import EmptyState from "@/components/ui/EmptyState.vue";
 import AssetSavingConsistency from "@/components/financial/AssetSavingConsistency.vue";
 import AssetSummaryGrid from "@/components/financial/AssetSummaryGrid.vue";
 import { useFinancialWorkspace } from "@/composables/useFinancialWorkspace";
@@ -133,9 +134,9 @@ const {
         </div>
 
         <template v-else>
-            <AssetSummaryGrid v-if="!selectedAsset" :assets="assets" />
+            <AssetSummaryGrid v-if="!selectedAsset && assets.length" :assets="assets" />
             <AssetSavingConsistency
-                v-if="!selectedAsset"
+                v-if="!selectedAsset && assets.length"
                 v-model="monthlyTargetForm"
                 :summary="savingConsistency"
                 :busy="busy"
@@ -441,21 +442,9 @@ const {
                                 <span>+</span> Tambah aset
                             </button>
                         </div>
-                        <div v-if="!assets.length" class="goal-list-empty">
-                            <span class="asset-empty-mark">Au</span>
-                            <strong>Portofolio masih kosong</strong>
-                            <p>
-                                Tambahkan emas, RDPU, atau deposito untuk mulai
-                                mencatat aset.
-                            </p>
-                            <button
-                                type="button"
-                                class="secondary-button"
-                                @click="showAssetForm = true"
-                            >
-                                Tambah aset pertama
-                            </button>
-                        </div>
+                        <EmptyState v-if="!assets.length" art="chart" title="Belum ada investasi" text="Catat emas, reksa dana, atau deposito. Nilainya ikut dihitung di Total hartamu.">
+                            <button type="button" class="btn btn-primary btn-sm" @click="showAssetForm = true">Tambah aset pertama</button>
+                        </EmptyState>
                         <div v-else class="asset-portfolio-grid">
                             <button
                                 v-for="asset in assets"
@@ -1732,12 +1721,6 @@ const {
                             </details>
                         </article>
                     </section>
-                </div>
-                <div
-                    v-else
-                    class="surface-card p-8 text-center text-sm text-ink-500"
-                >
-                    Tambahkan aset terlebih dahulu.
                 </div>
             </section>
         </template>

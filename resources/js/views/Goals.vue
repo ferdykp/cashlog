@@ -6,6 +6,7 @@ import { localDate } from "@/utils/dates";
 import AnimatedMoney from "@/components/AnimatedMoney.vue";
 import MoneyInput from "@/components/MoneyInput.vue";
 import PageHeader from "@/components/ui/PageHeader.vue";
+import EmptyState from "@/components/ui/EmptyState.vue";
 import GoalSummaryGrid from "@/components/financial/GoalSummaryGrid.vue";
 import { useFinancialWorkspace } from "@/composables/useFinancialWorkspace";
 
@@ -133,7 +134,7 @@ const {
 
         <template v-else>
             <GoalSummaryGrid
-                v-if="!selectedGoal"
+                v-if="!selectedGoal && goals.length"
                 :total-budget="totalGoalBudget"
                 :total-funding="totalGoalFunding"
                 :active-count="goals.length"
@@ -267,8 +268,8 @@ const {
                     <article class="surface-card planner-card goal-list-panel">
                         <div class="goal-list-heading">
                             <div>
-                                <h2 class="font-bold">Target Anda</h2>
-                                <p>Lihat progres setiap rencana keuangan.</p>
+                                <h2 class="font-bold">Target kamu</h2>
+                                <p>Ketuk target buat lihat rinciannya.</p>
                             </div>
                             <button
                                 type="button"
@@ -278,21 +279,9 @@ const {
                                 <span>+</span> Buat target
                             </button>
                         </div>
-                        <div v-if="!goals.length" class="goal-list-empty">
-                            <span class="goal-empty-mark">◎</span>
-                            <strong>Belum ada target</strong>
-                            <p>
-                                Buat target pertama untuk mulai merencanakan
-                                kebutuhan Anda.
-                            </p>
-                            <button
-                                type="button"
-                                class="secondary-button"
-                                @click="showGoalForm = true"
-                            >
-                                Buat target pertama
-                            </button>
-                        </div>
+                        <EmptyState v-if="!goals.length" art="goal" title="Mau nabung buat apa?" text="Liburan, gadget baru, atau dana darurat. Bikin targetnya, nanti aku bantu hitung harus nyisihin berapa.">
+                            <button type="button" class="btn btn-primary btn-sm" @click="showGoalForm = true">Bikin target pertama</button>
+                        </EmptyState>
                         <div v-else class="goal-card-grid">
                             <button
                                 v-for="goal in displayGoals"
@@ -1197,12 +1186,6 @@ const {
                             </div>
                         </article>
                     </section>
-                </div>
-                <div
-                    v-else
-                    class="surface-card p-8 text-center text-sm text-ink-500"
-                >
-                    Pilih target atau buat target baru untuk melihat rincian.
                 </div>
             </section>
         </template>

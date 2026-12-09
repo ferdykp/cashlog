@@ -1,6 +1,7 @@
 <!-- src/views/Settings.vue -->
 
 <script setup>
+import PageHeader from "@/components/ui/PageHeader.vue";
 import { ref, onMounted, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter, useRoute } from "vue-router";
@@ -424,17 +425,7 @@ async function handleLogout() {
          HEADER
     ========================================================== -->
 
-        <div>
-            <h1
-                class="font-display text-2xl md:text-3xl font-bold text-ink-900"
-            >
-                Pengaturan
-            </h1>
-
-            <p class="text-ink-600 text-sm mt-1">
-                Kelola profil, keamanan, dan preferensi akun Anda.
-            </p>
-        </div>
+        <PageHeader title="Pengaturan" subtitle="Profil, keamanan, tampilan, dan sambungan ke layanan lain." />
 
         <nav class="settings-shortcuts" aria-label="Bagian pengaturan">
             <a href="#profile">Profil</a
@@ -553,9 +544,9 @@ async function handleLogout() {
                     <form @submit.prevent="handleSaveProfile" class="space-y-4">
                         <div class="space-y-1.5">
                             <label
-                                class="block text-[11px] font-bold text-ink-300 "
+                                class="field-label block"
                             >
-                                NAMA LENGKAP
+                                Nama lengkap
                             </label>
 
                             <input
@@ -569,9 +560,9 @@ async function handleLogout() {
 
                         <div class="space-y-1.5">
                             <label
-                                class="block text-[11px] font-bold text-ink-300 "
+                                class="field-label block"
                             >
-                                EMAIL
+                                Email
                             </label>
 
                             <input
@@ -718,9 +709,9 @@ async function handleLogout() {
 
                     <div class="space-y-2 pt-2">
                         <label
-                            class="block text-[11px] font-bold text-ink-300 "
+                            class="field-label block"
                         >
-                            EXPORT DATA
+                            Ekspor data
                         </label>
 
                         <div class="grid grid-cols-2 gap-3">
@@ -728,7 +719,7 @@ async function handleLogout() {
                                 type="button"
                                 :disabled="exporting"
                                 @click="handleExport('csv')"
-                                class="py-2.5 bg-rose-500 hover:bg-rose-600 text-bg font-bold text-xs rounded-xl shadow-soft flex items-center justify-center gap-2 cursor-pointer transition-colors btn-bounce"
+                                class="btn btn-secondary btn-sm"
                             >
                                 <FileSpreadsheet class="w-4 h-4" />
 
@@ -739,7 +730,7 @@ async function handleLogout() {
                                 type="button"
                                 :disabled="exporting"
                                 @click="handleExport('pdf')"
-                                class="py-2.5 bg-rose-500 hover:bg-rose-600 text-bg font-bold text-xs rounded-xl shadow-soft flex items-center justify-center gap-2 cursor-pointer transition-colors btn-bounce"
+                                class="btn btn-secondary btn-sm"
                             >
                                 <FileText class="w-4 h-4" />
 
@@ -797,9 +788,9 @@ async function handleLogout() {
 
                         <div class="space-y-1.5">
                             <label
-                                class="block text-[11px] font-bold text-ink-300 "
+                                class="field-label block"
                             >
-                                MATA UANG UTAMA
+                                Mata uang utama
                             </label>
 
                             <div class="relative">
@@ -822,9 +813,9 @@ async function handleLogout() {
 
                         <div class="space-y-1.5">
                             <label
-                                class="block text-[11px] font-bold text-ink-300 "
+                                class="field-label block"
                             >
-                                BAHASA
+                                Bahasa
                             </label>
 
                             <div class="relative">

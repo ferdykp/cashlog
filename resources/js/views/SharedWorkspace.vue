@@ -1,4 +1,5 @@
 <script setup>
+import EmptyState from "@/components/ui/EmptyState.vue";
 import { askConfirm } from "@/composables/useConfirm";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -863,26 +864,11 @@ watch(
 
             <section
                 v-if="!workspaces.length"
-                class="workspace-empty surface-card p-6 sm:p-10"
+                class="workspace-empty card card-lg"
             >
-                <span class="workspace-icon workspace-icon-large"
-                    ><UsersRound
-                /></span>
-                <p class="eyebrow mt-4">Ruang baru</p>
-                <h2 class="mt-2 text-2xl font-bold">
-                    Mulai mengelola keuangan bersama
-                </h2>
-                <p class="mx-auto mt-2 max-w-xl text-sm text-ink-500">
-                    Buat ruang privat untuk orang yang Anda undang. Setoran
-                    mengurangi rekening penyetor dan tercatat di kas bersama;
-                    aset dibagi menurut kontribusi.
-                </p>
-                <button
-                    class="primary-button mx-auto mt-6"
-                    @click="openAction('workspace')"
-                >
-                    <Plus class="h-4 w-4" /> Buat ruang pertama
-                </button>
+                <EmptyState art="people" title="Patungan jadi gampang" text="Bikin ruang privat buat pasangan, keluarga, atau teman. Setoran tercatat di kas bersama, aset dibagi sesuai kontribusi.">
+                    <button type="button" class="btn btn-primary btn-sm" @click="openAction('workspace')"><Plus aria-hidden="true" />Bikin ruang pertama</button>
+                </EmptyState>
             </section>
 
             <template v-if="workspace">

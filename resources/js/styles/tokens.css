@@ -119,3 +119,48 @@
     --skeleton: #e8ece6;
     --skeleton-hi: #f3f5f2;
 }
+
+/* Legacy names still used by older scoped styles: they follow the new palette. */
+:root {
+    --ink-muted: var(--muted);
+    --ink-soft: var(--ink-2);
+    --surface-muted: var(--surface-2);
+    --positive: var(--pos);
+    --positive-soft: var(--pos-soft);
+    --negative: var(--neg);
+    --negative-soft: var(--neg-soft);
+    --cyan: var(--info);
+    --shadow-card: var(--sh-card);
+    --radius-panel: 24px;
+    --color-paper-0: var(--surface);
+    --color-base-50: var(--surface-2);
+    --color-base-100: var(--surface-3);
+    --color-line-200: var(--line);
+    --color-line-300: var(--line-strong);
+    --color-ink-500: var(--muted);
+    --color-ink-700: var(--ink-2);
+    --color-ink-800: var(--ink);
+    --color-ink-900: var(--ink);
+    --color-primary-100: var(--accent-soft);
+    --color-primary-600: var(--accent-ink);
+    --color-primary-700: var(--accent-ink);
+    --color-primary-800: var(--accent-ink);
+    --color-ink-400: var(--faint);
+    --color-ink-600: var(--muted);
+    --color-amber-100: var(--warn-soft);
+    --color-amber-600: var(--warn);
+    --color-expense-100: var(--neg-soft);
+    --color-expense-600: var(--neg);
+    --color-expense-700: var(--neg);
+    --color-income-100: var(--pos-soft);
+    --color-income-600: var(--pos);
+    --color-income-700: var(--pos);
+    --canvas-raised: var(--surface-2);
+    --surface-raised: var(--surface-2);
+    --shadow-soft: none;
+    --shadow-card-hover: var(--sh-card);
+    --shadow-glass: var(--sh-pop);
+    --blur-glass: 12px;
+    --control-height: 44px;
+    --layout-gap: 16px;
+}
