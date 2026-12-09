@@ -1,4 +1,5 @@
 <script setup>
+import { useTheme } from "@/composables/useTheme";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import {
     CalendarDays,
@@ -14,7 +15,7 @@ import {
 } from "@lucide/vue";
 import VueApexCharts from "@/lib/charts";
 import api from "@/lib/axios";
-import { formatRupiah } from "@/utils/formatters";
+import { formatCompact, formatRupiah } from "@/utils/formatters";
 import AnimatedMoney from "@/components/AnimatedMoney.vue";
 import { localDate, localMonth } from "@/utils/dates";
 import { compareDecimal, subtractDecimal } from "@/utils/decimal";
@@ -89,23 +90,27 @@ const trendSeries = computed(() => [
         data: (report.value?.trend || []).map((item) => item.income),
     },
 ]);
-const trendOptions = computed(() => ({
-    chart: { type: "bar", toolbar: { show: false }, fontFamily: "inherit" },
-    colors: ["#E1495E", "#12A875"],
-    dataLabels: { enabled: false },
-    plotOptions: { bar: { borderRadius: 3, columnWidth: "55%" } },
-    xaxis: {
-        categories: (report.value?.trend || []).map((item) => item.date),
-        labels: { rotate: -35 },
-    },
-    yaxis: {
-        labels: {
-            formatter: (value) => formatRupiah(value),
+const { isDark } = useTheme();
+const trendOptions = computed(() => {
+    const muted = isDark.value ? "#98A1AE" : "#59625B";
+    return {
+        chart: { type: "bar", toolbar: { show: false }, fontFamily: "inherit", foreColor: muted, background: "transparent" },
+        // Spending in the soft coral, income in the lime accent, like the rest of the app.
+        colors: [isDark.value ? "#FF8F78" : "#B93A26", isDark.value ? "#C4F25A" : "#5E9A00"],
+        dataLabels: { enabled: false },
+        plotOptions: { bar: { borderRadius: 6, borderRadiusApplication: "end", columnWidth: "48%" } },
+        grid: { borderColor: isDark.value ? "#1F242C" : "#ECEFEA", strokeDashArray: 0 },
+        xaxis: {
+            categories: (report.value?.trend || []).map((item) => item.date),
+            labels: { rotate: -35, formatter: (value) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : value) },
+            axisBorder: { show: false },
+            axisTicks: { show: false },
         },
-    },
-    tooltip: { y: { formatter: formatRupiah } },
-    legend: { position: "top" },
-}));
+        yaxis: { labels: { formatter: (value) => formatCompact(value) } },
+        tooltip: { theme: isDark.value ? "dark" : "light", y: { formatter: (value) => formatRupiah(value, 0) } },
+        legend: { position: "top", horizontalAlign: "right", markers: { shape: "circle" } },
+    };
+});
 function apply() {
     validation.value = "";
     if (mode.value === "month" && !/^\d{4}-\d{2}$/.test(month.value)) {
