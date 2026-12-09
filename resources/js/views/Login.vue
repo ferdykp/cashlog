@@ -71,14 +71,14 @@ async function handleSubmit() {
     <AuthLayout>
         <div class="space-y-6">
             <!-- Header -->
-            <div class="space-y-4 text-center">
+            <div class="space-y-2 text-left">
                 <h1
-                    class="font-display text-2xl md:text-3xl font-bold text-ink-900"
+                    class="font-display text-[28px] font-semibold tracking-tight text-ink"
                 >
-                    Selamat datang kembali
+                    Hai lagi!
                 </h1>
                 <p class="text-ink-600 font-medium text-md">
-                    Masuk untuk melihat keuangan dan melanjutkan rencana Anda.
+                    Masuk buat lanjut catat keuanganmu.
                 </p>
             </div>
 
@@ -210,7 +210,7 @@ async function handleSubmit() {
             <div
                 class="pt-4 border-t border-line-200 text-center text-xs text-ink-600"
             >
-                Belum memiliki akun?
+                Belum punya akun?
                 <router-link
                     to="/register"
                     class="text-indigo-600 font-medium hover:underline"

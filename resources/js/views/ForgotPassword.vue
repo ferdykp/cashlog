@@ -29,10 +29,9 @@ async function submit() {
     <AuthLayout>
         <div class="space-y-6">
             <div class="text-center space-y-3">
-                <h1 class="font-display text-2xl font-bold">Lupa kata sandi</h1>
+                <h1 class="font-display text-2xl font-bold">Lupa kata sandi?</h1>
                 <p class="text-sm text-ink-600">
-                    Masukkan email akun. Kami akan mengirim tautan atur ulang
-                    kata sandi.
+                    Tenang, masukin email akunmu. Nanti aku kirim tautan buat bikin kata sandi baru.
                 </p>
             </div>
             <div

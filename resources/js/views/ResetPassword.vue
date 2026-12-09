@@ -47,7 +47,7 @@ async function submit() {
                     Buat kata sandi baru
                 </h1>
                 <p class="text-sm text-ink-600 mt-2">
-                    Minimal 8 karakter dan mengandung huruf serta angka.
+                    Minimal 8 karakter, campur huruf dan angka ya.
                 </p>
             </div>
             <div

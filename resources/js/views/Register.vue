@@ -78,15 +78,14 @@ async function handleSubmit() {
     <AuthLayout>
         <div class="space-y-6">
             <!-- Header v2.0 -->
-            <div class="space-y-3 text-center">
+            <div class="space-y-2 text-left">
                 <h1
-                    class="font-display text-2xl md:text-3xl font-bold text-ink-900"
+                    class="font-display text-[28px] font-semibold tracking-tight text-ink"
                 >
-                    Mulai dengan langkah sederhana
+                    Yuk, mulai rapiin uangmu
                 </h1>
                 <p class="text-ink-600 text-sm font-medium">
-                    Buat akun, tambahkan dompet, lalu catat transaksi pertama
-                    Anda.
+                    Bikin akun, tambah dompet, lalu catat jajan pertamamu.
                 </p>
             </div>
 

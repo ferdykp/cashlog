@@ -1,29 +1,17 @@
 <script setup>
 import { useAuthStore } from "@/stores/auth";
+import EmptyState from "@/components/ui/EmptyState.vue";
 
 const authStore = useAuthStore();
 </script>
 
 <template>
-    <main
-        class="min-h-screen flex items-center justify-center p-6 bg-base-50 font-body"
-    >
-        <div class="max-w-md text-center space-y-4">
-            <p class="font-mono-money text-5xl font-extrabold text-violet-600">
-                404
-            </p>
-            <h1 class="font-display text-2xl font-bold text-ink-900">
-                Halaman tidak ditemukan
-            </h1>
-            <p class="text-sm text-ink-600">
-                Alamat yang Anda buka tidak tersedia atau sudah dipindahkan.
-            </p>
-            <router-link
-                :to="authStore.user ? '/dashboard' : '/login'"
-                class="inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-bold text-on-accent"
-            >
-                {{ authStore.user ? "Kembali ke Beranda" : "Masuk" }}
+    <main class="not-found">
+        <p class="not-found-code money" aria-hidden="true">404</p>
+        <EmptyState art="search" title="Halamannya gak ketemu" text="Alamat yang kamu buka gak ada, atau sudah dipindah.">
+            <router-link :to="authStore.user ? '/dashboard' : '/login'" class="btn btn-primary">
+                {{ authStore.user ? "Balik ke Beranda" : "Masuk" }}
             </router-link>
-        </div>
+        </EmptyState>
     </main>
 </template>

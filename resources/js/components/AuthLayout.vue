@@ -1,44 +1,31 @@
 <script setup>
 import BrandMark from "@/components/BrandMark.vue";
-import { ArrowUpRight, Check } from "@lucide/vue";
+import { Sparkles } from "@lucide/vue";
 </script>
+
 <template>
     <main class="auth-layout">
         <section class="auth-story" aria-label="Tentang Ledger">
-            <router-link to="/login" class="brand-lockup"
-                ><BrandMark /><span
-                    >Ledger<span class="brand-caption"
-                        >Keuangan, lebih terarah.</span
-                    ></span
-                ></router-link
-            >
-            <div class="auth-story-content">
-                <span class="auth-eyebrow">Ruang untuk keuangan Anda</span>
-                <h2>Lebih tenang.<br />Lebih <em>terarah.</em></h2>
-                <p>
-                    Dari pengeluaran kecil sampai rencana besar. Lihat semuanya
-                    dengan jelas, dalam satu tempat.
-                </p>
+            <router-link to="/login" class="auth-brand"><BrandMark />Ledger</router-link>
+            <div class="flex flex-col gap-6">
+                <h2>Catat sekali,<br />lihat <em>semuanya.</em></h2>
+                <p>Uang masuk, jajan harian, sampai target liburan. Semua dompetmu rapi di satu tempat.</p>
                 <div class="auth-preview" aria-hidden="true">
-                    <div class="flex justify-between items-center">
-                        <span>Langkah kecil. Kendali lebih besar.</span
-                        ><ArrowUpRight class="w-5 h-5" />
+                    <div class="auth-preview-card">
+                        <small>Total hartamu</small>
+                        <b>Rp 37.858.200</b>
+                        <div class="auth-preview-chips mt-3"><span>+Rp 26,1 jt bulan ini</span><span>8 dompet</span></div>
                     </div>
-                    <div class="auth-bars">
-                        <i /><i /><i /><i /><i /><i /><i />
-                    </div>
-                    <div class="flex flex-wrap gap-3">
-                        <span><Check class="w-4 h-4" />Catat</span
-                        ><span><Check class="w-4 h-4" />Pahami</span
-                        ><span><Check class="w-4 h-4" />Rencanakan</span>
-                    </div>
+                    <div class="auth-preview-bubble"><Sparkles /><span>kopi 28rb pakai gopay</span></div>
+                    <div class="auth-preview-reply">Sip, Rp 28.000 dari GoPay sudah dicatat.</div>
                 </div>
             </div>
-            <p class="auth-story-footer">Satu kebiasaan baik, setiap hari.</p>
+            <p class="auth-story-footer">Gratis, privat, dan bisa dipasang di HP.</p>
         </section>
         <section class="auth-form-side">
+            <router-link to="/login" class="auth-mobile-brand mb-8"><BrandMark />Ledger</router-link>
             <div class="auth-form-card"><slot /></div>
-            <p class="auth-footer">Ledger · Pencatatan keuangan pribadi</p>
+            <p class="auth-footer">Ledger · catatan keuangan pribadi</p>
         </section>
     </main>
 </template>
