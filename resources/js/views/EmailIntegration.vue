@@ -558,7 +558,7 @@ onUnmounted(() => {
                 <a
                     v-if="status.configured"
                     href="/auth/gmail/redirect"
-                    class="min-h-11 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
+                    class="min-h-11 px-4 rounded-xl bg-accent hover:bg-accent-strong text-on-accent text-sm font-bold inline-flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
                 >
                     <Mail class="w-4 h-4" /> Hubungkan Gmail
                     <ExternalLink class="w-3.5 h-3.5" />
@@ -702,7 +702,7 @@ onUnmounted(() => {
                     class="space-y-2 border-t border-line-100 pt-4"
                 >
                     <p
-                        class="text-[11px] font-bold uppercase tracking-wide text-ink-400"
+                        class="text-[11px] font-bold tracking-wide text-ink-400"
                     >
                         Pemetaan akun
                     </p>
@@ -1156,7 +1156,7 @@ onUnmounted(() => {
                         type="button"
                         @click="confirmImport(item)"
                         :disabled="busyId === item.id"
-                        class="min-h-11 px-4 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+                        class="min-h-11 px-4 rounded-xl bg-accent hover:bg-accent-strong text-on-accent text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50"
                     >
                         <Loader2
                             v-if="busyId === item.id"

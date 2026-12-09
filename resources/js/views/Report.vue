@@ -344,7 +344,7 @@ onUnmounted(() => {
                 aria-label="Ringkasan periode"
             >
                 <article
-                    class="rounded-3xl bg-primary-600 p-6 sm:p-8 text-white space-y-3"
+                    class="rounded-3xl bg-accent p-6 sm:p-8 text-on-accent space-y-3"
                 >
                     <div class="flex items-center justify-between">
                         <span class="text-sm font-medium opacity-90"
@@ -473,7 +473,7 @@ onUnmounted(() => {
                             class="h-2 bg-base-100 rounded-full mt-2 overflow-hidden"
                         >
                             <div
-                                class="h-full bg-primary-600 rounded-full"
+                                class="h-full bg-accent rounded-full"
                                 :style="{ width: `${category.percentage}%` }"
                             />
                         </div>

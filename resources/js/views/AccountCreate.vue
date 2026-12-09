@@ -141,7 +141,7 @@ async function handleSubmit() {
                 <!-- Jenis Dompet (Pill Selector) -->
                 <div class="space-y-3">
                     <label
-                        class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                        class="block text-[11px] font-bold text-ink-300 "
                     >
                         JENIS DOMPET
                     </label>
@@ -166,7 +166,7 @@ async function handleSubmit() {
 
                 <div v-if="form.type !== 'credit_card'" class="space-y-3">
                     <label
-                        class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                        class="block text-[11px] font-bold text-ink-300 "
                     >
                         FUNGSI AKUN
                     </label>
@@ -199,7 +199,7 @@ async function handleSubmit() {
                 <!-- Nama Dompet -->
                 <div class="space-y-2">
                     <label
-                        class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                        class="block text-[11px] font-bold text-ink-300 "
                     >
                         NAMA DOMPET / AKUN
                     </label>
@@ -214,7 +214,7 @@ async function handleSubmit() {
 
                 <div v-if="form.type !== 'cash'" class="space-y-2">
                     <label
-                        class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                        class="block text-[11px] font-bold text-ink-300 "
                     >
                         BANK / PENYEDIA
                         <span class="normal-case font-medium">(opsional)</span>
@@ -238,7 +238,7 @@ async function handleSubmit() {
                 <!-- Saldo Awal (Big Amount Input) -->
                 <div class="text-center space-y-1 py-1">
                     <p
-                        class="text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                        class="text-[11px] font-bold text-ink-300 "
                     >
                         SALDO AWAL
                     </p>
@@ -256,7 +256,7 @@ async function handleSubmit() {
 
                 <div v-if="form.type === 'credit_card'" class="space-y-2">
                     <label
-                        class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                        class="block text-[11px] font-bold text-ink-300 "
                     >
                         LIMIT KARTU
                     </label>
@@ -276,7 +276,7 @@ async function handleSubmit() {
                 <!-- Pilih Warna Kartu -->
                 <div class="space-y-3">
                     <label
-                        class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                        class="block text-[11px] font-bold text-ink-300 "
                     >
                         WARNA KARTU
                     </label>
@@ -317,7 +317,7 @@ async function handleSubmit() {
                     <button
                         type="submit"
                         :disabled="isLoading"
-                        class="w-full h-12 bg-violet-600 text-white font-bold text-sm rounded-2xl shadow-violet btn-bounce cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                        class="w-full h-12 bg-accent text-on-accent font-bold text-sm rounded-2xl shadow-violet btn-bounce cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
                     >
                         <Loader2
                             v-if="isLoading"

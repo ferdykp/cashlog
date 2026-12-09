@@ -393,7 +393,7 @@ async function handleDelete() {
                 </div>
                 <router-link
                     to="/transactions/create"
-                    class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-violet-600 text-white rounded-2xl font-bold text-sm shadow-violet btn-bounce self-start sm:self-auto"
+                    class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-accent text-on-accent rounded-2xl font-bold text-sm shadow-violet btn-bounce self-start sm:self-auto"
                 >
                     <Plus class="w-4 h-4 stroke-[2.5]" />
                     <span>Tambah Transaksi</span>
@@ -653,8 +653,8 @@ async function handleDelete() {
                                         tx.type === 'transfer'
                                             ? 'bg-sky-100 text-sky-700'
                                             : tx.type === 'income'
-                                              ? 'bg-violet-600 text-white'
-                                              : 'bg-rose-500 text-white'
+                                              ? 'bg-accent text-on-accent'
+                                              : 'bg-rose-500 text-bg'
                                     "
                                 >
                                     <component
@@ -792,7 +792,7 @@ async function handleDelete() {
                     isDeleteModalOpen = false;
                 }
             "
-            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
         >
             <div
                 class="w-full max-w-sm bg-paper-0 border border-line-200 rounded-3xl p-6 shadow-card space-y-4 text-center animate-in fade-in zoom-in-95 duration-150"
@@ -831,7 +831,7 @@ async function handleDelete() {
                         type="button"
                         @click="handleDelete"
                         :disabled="isDeleting"
-                        class="py-2.5 bg-rose-500 text-white font-semibold text-xs rounded-xl shadow-soft hover:bg-rose-600 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        class="py-2.5 bg-rose-500 text-bg font-semibold text-xs rounded-xl shadow-soft hover:bg-rose-600 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                         <Loader2
                             v-if="isDeleting"

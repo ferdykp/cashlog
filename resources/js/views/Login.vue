@@ -179,7 +179,7 @@ async function handleSubmit() {
                 <button
                     type="submit"
                     :disabled="isLoading"
-                    class="w-full h-10 bg-indigo-600 text-white font-medium text-sm rounded-md hover:bg-indigo-600/90 transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center"
+                    class="w-full h-10 bg-accent text-on-accent font-medium text-sm rounded-md hover:bg-indigo-600/90 transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center"
                 >
                     <span v-if="!isLoading">Masuk</span>
                     <span v-else class="text-xs">Memproses...</span>

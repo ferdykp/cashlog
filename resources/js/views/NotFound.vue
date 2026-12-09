@@ -20,7 +20,7 @@ const authStore = useAuthStore();
             </p>
             <router-link
                 :to="authStore.user ? '/dashboard' : '/login'"
-                class="inline-flex h-11 items-center justify-center rounded-xl bg-violet-600 px-5 text-sm font-bold text-white"
+                class="inline-flex h-11 items-center justify-center rounded-xl bg-accent px-5 text-sm font-bold text-on-accent"
             >
                 {{ authStore.user ? "Kembali ke Beranda" : "Masuk" }}
             </router-link>

@@ -69,7 +69,7 @@ async function submit() {
                 </p>
                 <button
                     :disabled="loading"
-                    class="w-full h-10 rounded-lg bg-indigo-600 text-white font-semibold text-sm disabled:opacity-50 flex justify-center items-center gap-2"
+                    class="w-full h-10 rounded-lg bg-accent text-on-accent font-semibold text-sm disabled:opacity-50 flex justify-center items-center gap-2"
                 >
                     <Loader2 v-if="loading" class="w-4 h-4 animate-spin" />Kirim
                     Link Reset

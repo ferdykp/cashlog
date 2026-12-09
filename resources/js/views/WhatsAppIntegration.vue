@@ -267,7 +267,7 @@ onUnmounted(() => {
         <!-- Header -->
         <div class="space-y-2">
             <div
-                class="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-ink-500"
+                class="flex items-center gap-2 text-xs font-semibold text-ink-500"
             >
                 <MessageCircle :size="15" />
                 Integrasi

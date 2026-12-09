@@ -1127,7 +1127,7 @@ watch(
                                     class="mt-3 h-2 overflow-hidden rounded-full bg-base-100"
                                 >
                                     <div
-                                        class="h-full rounded-full bg-primary-600"
+                                        class="h-full rounded-full bg-accent"
                                         :style="{
                                             width: `${goal.progress_percent}%`,
                                         }"

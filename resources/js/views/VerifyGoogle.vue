@@ -117,7 +117,7 @@ async function resendCode() {
                     <p id="otp-help" class="text-xs text-ink-600">Kode hanya dapat digunakan satu kali.</p>
                 </div>
 
-                <button type="submit" :disabled="loading || code.length !== 6" class="w-full min-h-11 bg-indigo-600 text-white font-medium text-sm rounded-md hover:bg-indigo-700 transition-colors disabled:opacity-50 flex items-center justify-center">
+                <button type="submit" :disabled="loading || code.length !== 6" class="w-full min-h-11 bg-accent text-on-accent font-medium text-sm rounded-md hover:bg-accent-strong transition-colors disabled:opacity-50 flex items-center justify-center">
                     {{ loading ? "Memverifikasi..." : "Verifikasi dan lanjutkan" }}
                 </button>
             </form>

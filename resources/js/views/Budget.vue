@@ -214,7 +214,7 @@ async function handleDeleteBudget() {
             <button
                 type="button"
                 @click="openModal()"
-                class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-violet-600 text-white rounded-2xl font-bold text-sm shadow-violet btn-bounce cursor-pointer"
+                class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-accent text-on-accent rounded-2xl font-bold text-sm shadow-violet btn-bounce cursor-pointer"
             >
                 <Plus class="w-4 h-4 stroke-[2.5]" />
                 <span>Buat anggaran</span>
@@ -254,7 +254,7 @@ async function handleDeleteBudget() {
                     class="w-full bg-violet-200/60 h-3 rounded-full overflow-hidden"
                 >
                     <div
-                        class="bg-violet-600 h-full rounded-full transition-all duration-500"
+                        class="bg-accent h-full rounded-full transition-all duration-500"
                         :style="{ width: `${totalBudgetPercentage}%` }"
                     ></div>
                 </div>
@@ -416,7 +416,7 @@ async function handleDeleteBudget() {
                     isModalOpen = false;
                 }
             "
-            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
         >
             <div
                 class="w-full max-w-md bg-paper-0 border border-line-200 rounded-3xl shadow-card overflow-hidden animate-in fade-in zoom-in-95 duration-150"
@@ -443,7 +443,7 @@ async function handleDeleteBudget() {
                 <form @submit.prevent="handleSaveBudget" class="p-6 space-y-4">
                     <div class="space-y-1.5">
                         <label
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                         >
                             KATEGORI PENGELUARAN
                         </label>
@@ -471,7 +471,7 @@ async function handleDeleteBudget() {
 
                     <div class="space-y-1.5">
                         <label
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                         >
                             BATAS LIMIT NOMINAL
                         </label>
@@ -497,7 +497,7 @@ async function handleDeleteBudget() {
                         <button
                             type="submit"
                             :disabled="isSubmitting"
-                            class="flex-1 h-11 bg-violet-600 text-white font-bold text-xs rounded-xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                            class="flex-1 h-11 bg-accent text-on-accent font-bold text-xs rounded-xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                         >
                             <Loader2
                                 v-if="isSubmitting"
@@ -518,7 +518,7 @@ async function handleDeleteBudget() {
                     isDeleteModalOpen = false;
                 }
             "
-            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
         >
             <div
                 class="w-full max-w-sm bg-paper-0 border border-line-200 rounded-3xl p-6 shadow-card space-y-4 text-center animate-in fade-in zoom-in-95 duration-150"
@@ -550,7 +550,7 @@ async function handleDeleteBudget() {
                     <button
                         @click="handleDeleteBudget"
                         :disabled="isDeleting"
-                        class="py-2.5 bg-expense-600 text-white font-semibold text-xs rounded-xl shadow-soft hover:bg-expense-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        class="py-2.5 bg-expense-600 text-bg font-semibold text-xs rounded-xl shadow-soft hover:bg-expense-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                         <Loader2
                             v-if="isDeleting"

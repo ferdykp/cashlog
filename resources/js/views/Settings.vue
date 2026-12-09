@@ -456,7 +456,7 @@ async function handleLogout() {
             <button
                 type="button"
                 :disabled="isResendingVerification"
-                class="shrink-0 min-h-11 px-4 rounded-lg bg-ink-900 text-white text-sm font-semibold flex items-center justify-center gap-2 hover:bg-ink-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                class="shrink-0 min-h-11 px-4 rounded-lg bg-ink text-bg text-sm font-semibold flex items-center justify-center gap-2 hover:bg-ink-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                 @click="resendVerificationEmail"
             >
                 <Loader2 v-if="isResendingVerification" class="w-4 h-4 animate-spin" />
@@ -480,7 +480,7 @@ async function handleLogout() {
                 <p v-else-if="route.query.google === 'not-configured'" role="alert" class="text-xs text-expense-600 mt-2">Login Google belum tersedia karena konfigurasi OAuth belum lengkap.</p>
                 <p v-else-if="route.query.google === 'cancelled'" role="status" class="text-xs text-ink-600 mt-2">Proses pengaitan Google dibatalkan.</p>
             </div>
-            <a href="/auth/google/redirect?intent=link" class="shrink-0 min-h-11 px-4 rounded-lg bg-ink-900 text-white text-sm font-semibold flex items-center justify-center hover:bg-ink-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Hubungkan Google</a>
+            <a href="/auth/google/redirect?intent=link" class="shrink-0 min-h-11 px-4 rounded-lg bg-ink text-bg text-sm font-semibold flex items-center justify-center hover:bg-ink-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">Hubungkan Google</a>
         </section>
 
         <section v-else class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 flex items-center gap-3" aria-label="Status akun Google">
@@ -540,7 +540,7 @@ async function handleLogout() {
                             <button
                                 type="button"
                                 @click="triggerAvatarSelect"
-                                class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-violet-600 text-white flex items-center justify-center shadow-soft hover:bg-violet-700 transition-all cursor-pointer btn-bounce"
+                                class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-accent text-on-accent flex items-center justify-center shadow-soft hover:bg-accent-strong transition-all cursor-pointer btn-bounce"
                                 title="Ubah Foto Avatar"
                             >
                                 <Pencil class="w-4 h-4" />
@@ -553,7 +553,7 @@ async function handleLogout() {
                     <form @submit.prevent="handleSaveProfile" class="space-y-4">
                         <div class="space-y-1.5">
                             <label
-                                class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                                class="block text-[11px] font-bold text-ink-300 "
                             >
                                 NAMA LENGKAP
                             </label>
@@ -569,7 +569,7 @@ async function handleLogout() {
 
                         <div class="space-y-1.5">
                             <label
-                                class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                                class="block text-[11px] font-bold text-ink-300 "
                             >
                                 EMAIL
                             </label>
@@ -589,7 +589,7 @@ async function handleLogout() {
                         <button
                             type="submit"
                             :disabled="isSavingProfile"
-                            class="w-full h-11 bg-violet-600 text-white font-bold text-xs rounded-xl shadow-violet btn-bounce cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+                            class="w-full h-11 bg-accent text-on-accent font-bold text-xs rounded-xl shadow-violet btn-bounce cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
                         >
                             <Loader2
                                 v-if="isSavingProfile"
@@ -698,7 +698,7 @@ async function handleLogout() {
 
                         <button
                             :disabled="isChangingPassword"
-                            class="w-full h-10 rounded-xl bg-violet-600 text-white text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+                            class="w-full h-10 rounded-xl bg-accent text-on-accent text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50"
                         >
                             <Loader2
                                 v-if="isChangingPassword"
@@ -718,7 +718,7 @@ async function handleLogout() {
 
                     <div class="space-y-2 pt-2">
                         <label
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                         >
                             EXPORT DATA
                         </label>
@@ -728,7 +728,7 @@ async function handleLogout() {
                                 type="button"
                                 :disabled="exporting"
                                 @click="handleExport('csv')"
-                                class="py-2.5 bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs rounded-xl shadow-soft flex items-center justify-center gap-2 cursor-pointer transition-colors btn-bounce"
+                                class="py-2.5 bg-rose-500 hover:bg-rose-600 text-bg font-bold text-xs rounded-xl shadow-soft flex items-center justify-center gap-2 cursor-pointer transition-colors btn-bounce"
                             >
                                 <FileSpreadsheet class="w-4 h-4" />
 
@@ -739,7 +739,7 @@ async function handleLogout() {
                                 type="button"
                                 :disabled="exporting"
                                 @click="handleExport('pdf')"
-                                class="py-2.5 bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs rounded-xl shadow-soft flex items-center justify-center gap-2 cursor-pointer transition-colors btn-bounce"
+                                class="py-2.5 bg-rose-500 hover:bg-rose-600 text-bg font-bold text-xs rounded-xl shadow-soft flex items-center justify-center gap-2 cursor-pointer transition-colors btn-bounce"
                             >
                                 <FileText class="w-4 h-4" />
 
@@ -797,7 +797,7 @@ async function handleLogout() {
 
                         <div class="space-y-1.5">
                             <label
-                                class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                                class="block text-[11px] font-bold text-ink-300 "
                             >
                                 MATA UANG UTAMA
                             </label>
@@ -822,7 +822,7 @@ async function handleLogout() {
 
                         <div class="space-y-1.5">
                             <label
-                                class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                                class="block text-[11px] font-bold text-ink-300 "
                             >
                                 BAHASA
                             </label>
@@ -892,7 +892,7 @@ async function handleLogout() {
                                 class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer"
                                 :class="
                                     theme === 'dark'
-                                        ? 'bg-violet-600 text-white shadow-violet'
+                                        ? 'bg-accent text-on-accent shadow-violet'
                                         : 'text-ink-400 hover:text-ink-900'
                                 "
                             >
@@ -933,7 +933,7 @@ async function handleLogout() {
                             <div class="min-w-0">
                                 <div class="flex items-center gap-2">
                                     <p class="font-display font-bold text-sm text-ink-900">Email transaksi</p>
-                                    <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[9px] font-bold uppercase tracking-wide">Gmail</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[9px] font-bold tracking-wide">Gmail</span>
                                 </div>
                                 <p class="text-xs text-ink-500 mt-1 leading-relaxed">Baca notifikasi transaksi bank dan catat otomatis.</p>
                             </div>
@@ -963,7 +963,7 @@ async function handleLogout() {
                                     </p>
 
                                     <span
-                                        class="px-2 py-0.5 rounded-full bg-violet-50 text-violet-600 text-[9px] font-bold uppercase tracking-wide"
+                                        class="px-2 py-0.5 rounded-full bg-violet-50 text-violet-600 text-[9px] font-bold tracking-wide"
                                     >
                                         Quick Add
                                     </span>
@@ -1015,7 +1015,7 @@ async function handleLogout() {
 
                         <router-link
                             to="/categories"
-                            class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-violet-600 text-white rounded-xl font-bold text-xs shadow-violet btn-bounce cursor-pointer shrink-0"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-accent text-on-accent rounded-xl font-bold text-xs shadow-violet btn-bounce cursor-pointer shrink-0"
                         >
                             <Plus class="w-3.5 h-3.5 stroke-[2.5]" />
 
@@ -1055,7 +1055,7 @@ async function handleLogout() {
         <div
             v-if="isDeleteAccountOpen"
             v-dialog="() => (isDeleteAccountOpen = false)"
-            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
         >
             <form
                 class="w-full max-w-md bg-paper-0 border border-line-200 rounded-3xl p-6 shadow-card space-y-4"
@@ -1067,18 +1067,18 @@ async function handleLogout() {
                     Semua dompet, transaksi, anggaran, target, aset, tagihan, struk, serta koneksi WhatsApp dan Gmail akan dihapus permanen. Izin Gmail juga akan dicabut. Tindakan ini tidak bisa dibatalkan.
                 </p>
                 <div class="space-y-1.5">
-                    <label for="delete-confirm-email" class="block text-[11px] font-bold text-ink-500 uppercase tracking-wider">Ketik email akun ({{ user?.email }})</label>
+                    <label for="delete-confirm-email" class="block text-[11px] font-bold text-ink-500 ">Ketik email akun ({{ user?.email }})</label>
                     <input id="delete-confirm-email" v-model="deleteAccountForm.confirm_email" type="email" autocomplete="off" required class="w-full px-4 h-11 border border-line-200 rounded-xl bg-paper-0 focus:border-rose-500 focus:outline-none text-sm text-ink-900" />
                     <p v-if="deleteAccountErrors.confirm_email" class="text-xs text-expense-600">{{ deleteAccountErrors.confirm_email[0] }}</p>
                 </div>
                 <div class="space-y-1.5">
-                    <label for="delete-password" class="block text-[11px] font-bold text-ink-500 uppercase tracking-wider">Password<span v-if="user?.google_linked" class="normal-case font-medium"> (opsional untuk akun Google)</span></label>
+                    <label for="delete-password" class="block text-[11px] font-bold text-ink-500 ">Password<span v-if="user?.google_linked" class="normal-case font-medium"> (opsional untuk akun Google)</span></label>
                     <input id="delete-password" v-model="deleteAccountForm.password" type="password" autocomplete="current-password" :required="!user?.google_linked" class="w-full px-4 h-11 border border-line-200 rounded-xl bg-paper-0 focus:border-rose-500 focus:outline-none text-sm text-ink-900" />
                     <p v-if="deleteAccountErrors.password" class="text-xs text-expense-600">{{ deleteAccountErrors.password[0] }}</p>
                 </div>
                 <div class="grid grid-cols-2 gap-3 pt-2">
                     <button type="button" class="h-11 bg-base-50 text-ink-600 font-semibold text-sm rounded-xl" @click="isDeleteAccountOpen = false">Batal</button>
-                    <button type="submit" :disabled="isDeletingAccount" class="h-11 bg-expense-600 text-white font-semibold text-sm rounded-xl flex items-center justify-center gap-2 disabled:opacity-50">
+                    <button type="submit" :disabled="isDeletingAccount" class="h-11 bg-expense-600 text-bg font-semibold text-sm rounded-xl flex items-center justify-center gap-2 disabled:opacity-50">
                         <Loader2 v-if="isDeletingAccount" class="w-4 h-4 animate-spin" />
                         Hapus permanen
                     </button>

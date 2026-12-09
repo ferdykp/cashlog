@@ -94,7 +94,7 @@ async function submit() {
                 <p v-if="error" class="text-xs text-rose-600">{{ error }}</p>
                 <button
                     :disabled="loading"
-                    class="w-full h-10 bg-indigo-600 text-white rounded-lg font-semibold text-sm flex justify-center items-center gap-2 disabled:opacity-50"
+                    class="w-full h-10 bg-accent text-on-accent rounded-lg font-semibold text-sm flex justify-center items-center gap-2 disabled:opacity-50"
                 >
                     <Loader2
                         v-if="loading"

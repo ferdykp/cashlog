@@ -314,7 +314,7 @@ async function handleSubmit() {
                 <button
                     type="submit"
                     :disabled="isLoading || !isFormValid"
-                    class="w-full h-11 bg-violet-600 text-white font-semibold text-sm rounded-md shadow-violet btn-bounce disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center mt-2"
+                    class="w-full h-11 bg-accent text-on-accent font-semibold text-sm rounded-md shadow-violet btn-bounce disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center mt-2"
                 >
                     <span v-if="!isLoading">Daftar Akun</span>
                     <span v-else class="text-xs">Memproses...</span>

@@ -199,7 +199,7 @@ async function handleDelete() {
             <button
                 type="button"
                 @click="openCreateModal"
-                class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-violet-600 text-white rounded-2xl font-bold text-sm shadow-violet btn-bounce cursor-pointer self-start sm:self-auto"
+                class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-accent text-on-accent rounded-2xl font-bold text-sm shadow-violet btn-bounce cursor-pointer self-start sm:self-auto"
             >
                 <Plus class="w-4 h-4 stroke-[2.5]" />
                 <span>Tambah Kategori</span>
@@ -213,7 +213,7 @@ async function handleDelete() {
                 class="flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-bold transition-all cursor-pointer"
                 :class="
                     activeTab === 'expense'
-                        ? 'bg-expense-600 text-white shadow-soft'
+                        ? 'bg-expense-600 text-bg shadow-soft'
                         : 'bg-base-50 text-ink-600 hover:text-ink-900'
                 "
             >
@@ -226,7 +226,7 @@ async function handleDelete() {
                 class="flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-bold transition-all cursor-pointer"
                 :class="
                     activeTab === 'income'
-                        ? 'bg-income-600 text-white shadow-soft'
+                        ? 'bg-income-600 text-bg shadow-soft'
                         : 'bg-base-50 text-ink-600 hover:text-ink-900'
                 "
             >
@@ -327,7 +327,7 @@ async function handleDelete() {
                     isEditModalOpen = false;
                 }
             "
-            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
         >
             <div
                 class="w-full max-w-lg bg-paper-0 border border-line-200 rounded-3xl shadow-card overflow-hidden"
@@ -363,7 +363,7 @@ async function handleDelete() {
                     <!-- Nama Kategori -->
                     <div class="space-y-2">
                         <label
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                         >
                             NAMA KATEGORI
                         </label>
@@ -379,7 +379,7 @@ async function handleDelete() {
                     <!-- Tipe Kategori -->
                     <div class="space-y-2">
                         <label
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                         >
                             TIPE
                         </label>
@@ -420,7 +420,7 @@ async function handleDelete() {
                     <!-- Color Swatches -->
                     <div class="space-y-3">
                         <label
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                         >
                             WARNA KATEGORI
                         </label>
@@ -456,7 +456,7 @@ async function handleDelete() {
                         <button
                             type="submit"
                             :disabled="isSubmitting"
-                            class="flex-1 h-12 bg-violet-600 text-white font-bold text-sm rounded-2xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                            class="flex-1 h-12 bg-accent text-on-accent font-bold text-sm rounded-2xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                         >
                             <Loader2
                                 v-if="isSubmitting"
@@ -479,7 +479,7 @@ async function handleDelete() {
                     isDeleteModalOpen = false;
                 }
             "
-            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
         >
             <div
                 class="w-full max-w-md bg-paper-0 border border-line-200 rounded-3xl p-6 shadow-card space-y-4 text-center"
@@ -531,7 +531,7 @@ async function handleDelete() {
                     <button
                         @click="handleDelete"
                         :disabled="isSubmitting"
-                        class="py-2.5 bg-expense-600 text-white font-semibold text-xs rounded-xl shadow-soft hover:bg-expense-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        class="py-2.5 bg-expense-600 text-bg font-semibold text-xs rounded-xl shadow-soft hover:bg-expense-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                         <Loader2
                             v-if="isSubmitting"

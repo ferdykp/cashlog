@@ -261,7 +261,7 @@ async function handleDelete() {
 
             <div class="text-left sm:text-right">
                 <span
-                    class="text-[11px] font-bold text-ink-300 uppercase tracking-wider block"
+                    class="text-[11px] font-bold text-ink-300 block"
                 >
                     TOTAL KAS
                 </span>
@@ -429,7 +429,7 @@ async function handleDelete() {
                         class="wallet-card-content wallet-card-balance space-y-1"
                     >
                         <span
-                            class="text-[10px] font-bold text-ink-300 uppercase tracking-wider block"
+                            class="text-[10px] font-bold text-ink-300 block"
                         >
                             {{ getBalanceLabel(acc.type) }}
                         </span>
@@ -476,7 +476,7 @@ async function handleDelete() {
                     isCreateModalOpen = false;
                 }
             "
-            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
         >
             <div class="w-full max-w-lg">
                 <AccountCreateModal
@@ -497,7 +497,7 @@ async function handleDelete() {
                     isEditModalOpen = false;
                 }
             "
-            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
         >
             <div
                 class="w-full max-w-lg bg-paper-0 border border-line-200 rounded-3xl shadow-card overflow-hidden"
@@ -520,7 +520,7 @@ async function handleDelete() {
                 <form @submit.prevent="handleUpdate" class="p-6 space-y-5">
                     <div class="space-y-2">
                         <label
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                             >NAMA AKUN</label
                         >
                         <input
@@ -538,7 +538,7 @@ async function handleDelete() {
                         class="block space-y-2"
                     >
                         <span
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                             >LIMIT KARTU</span
                         >
                         <MoneyInput
@@ -557,7 +557,7 @@ async function handleDelete() {
                         class="space-y-3"
                     >
                         <label
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                             >FUNGSI AKUN</label
                         >
                         <div class="grid grid-cols-2 gap-2">
@@ -588,7 +588,7 @@ async function handleDelete() {
 
                     <div v-if="editForm.type !== 'cash'" class="space-y-2">
                         <label
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                         >
                             BANK / PENYEDIA
                             <span class="normal-case font-medium"
@@ -618,7 +618,7 @@ async function handleDelete() {
 
                     <div class="space-y-3">
                         <label
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                             >WARNA KARTU</label
                         >
                         <div class="flex items-center gap-3">
@@ -649,7 +649,7 @@ async function handleDelete() {
                         <button
                             type="submit"
                             :disabled="isUpdating"
-                            class="flex-1 h-12 bg-violet-600 text-white font-bold text-sm rounded-2xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                            class="flex-1 h-12 bg-accent text-on-accent font-bold text-sm rounded-2xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                         >
                             <Loader2
                                 v-if="isUpdating"
@@ -670,7 +670,7 @@ async function handleDelete() {
                     isAdjustModalOpen = false;
                 }
             "
-            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
         >
             <div
                 class="w-full max-w-lg bg-paper-0 border border-line-200 rounded-3xl shadow-card overflow-hidden"
@@ -710,7 +710,7 @@ async function handleDelete() {
                     <div class="space-y-2">
                         <label
                             for="adjust-target-balance"
-                            class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                            class="block text-[11px] font-bold text-ink-300 "
                             >SALDO SEBENARNYA</label
                         >
                         <MoneyInput
@@ -755,7 +755,7 @@ async function handleDelete() {
                         <div class="space-y-2">
                             <label
                                 for="adjust-date"
-                                class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                                class="block text-[11px] font-bold text-ink-300 "
                                 >TANGGAL</label
                             >
                             <input
@@ -770,7 +770,7 @@ async function handleDelete() {
                         <div class="space-y-2">
                             <label
                                 for="adjust-note"
-                                class="block text-[11px] font-bold text-ink-300 uppercase tracking-wider"
+                                class="block text-[11px] font-bold text-ink-300 "
                                 >CATATAN
                                 <span class="normal-case font-medium"
                                     >(opsional)</span
@@ -798,7 +798,7 @@ async function handleDelete() {
                         <button
                             type="submit"
                             :disabled="isAdjusting || adjustDirection === 0"
-                            class="flex-1 h-12 bg-violet-600 text-white font-bold text-sm rounded-2xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                            class="flex-1 h-12 bg-accent text-on-accent font-bold text-sm rounded-2xl shadow-violet flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                         >
                             <Loader2
                                 v-if="isAdjusting"
@@ -819,7 +819,7 @@ async function handleDelete() {
                     isDeleteModalOpen = false;
                 }
             "
-            class="dialog-backdrop fixed inset-0 z-50 bg-ink-900/40 backdrop-blur-sm flex items-center justify-center p-4"
+            class="dialog-backdrop fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
         >
             <div
                 class="w-full max-w-md bg-paper-0 border border-line-200 rounded-3xl p-6 shadow-card space-y-4 text-center"
@@ -851,7 +851,7 @@ async function handleDelete() {
                     <button
                         @click="handleDelete"
                         :disabled="isDeleting"
-                        class="py-2.5 bg-expense-600 text-white font-semibold text-xs rounded-xl shadow-soft hover:bg-expense-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        class="py-2.5 bg-expense-600 text-bg font-semibold text-xs rounded-xl shadow-soft hover:bg-expense-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                         <Loader2
                             v-if="isDeleting"
