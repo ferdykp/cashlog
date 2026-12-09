@@ -12,10 +12,9 @@ test("mobile navigation opens the quick composer and preselects an expense", asy
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page);
     const nav = page.getByRole("navigation", { name: "Navigasi utama" });
-    await expect(nav.getByText("Home")).toBeVisible();
-    await expect(nav.getByText("Aktivitas")).toBeVisible();
-    await expect(nav.getByText("Rencana")).toBeVisible();
-    await expect(nav.getByText("Lainnya")).toBeVisible();
+    for (const name of ["Beranda", "Aktivitas", "Rencana", "Dompet"]) {
+        await expect(nav.getByRole("link", { name })).toBeVisible();
+    }
     await nav.getByRole("button", { name: "Catat" }).click();
     await expect(page.locator("#quick-action-sheet")).toBeVisible();
     await page.locator(".toast-container").evaluate((element) => element.remove()).catch(() => {});

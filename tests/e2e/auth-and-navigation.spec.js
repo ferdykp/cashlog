@@ -18,7 +18,7 @@ async function signIn(page) {
     }
     await expect(page).toHaveURL(/\/dashboard$/);
     await expect(
-        page.getByRole("heading", { name: "Uangmu, lebih jelas." }),
+        page.getByRole("heading", { name: /^Hai, / }),
     ).toBeVisible();
 }
 
@@ -46,12 +46,12 @@ test("SPA login uses an HttpOnly session and survives a direct reload", async ({
 
     await page.goto("/transactions");
     await expect(
-        page.getByRole("heading", { name: "Transaksi" }),
+        page.getByRole("heading", { name: "Aktivitas", level: 1 }),
     ).toBeVisible();
     await page.reload();
     await expect(page).toHaveURL(/\/transactions$/);
     await expect(
-        page.getByRole("heading", { name: "Transaksi" }),
+        page.getByRole("heading", { name: "Aktivitas", level: 1 }),
     ).toBeVisible();
 });
 
