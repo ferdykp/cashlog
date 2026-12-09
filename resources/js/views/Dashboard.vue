@@ -1,798 +1,558 @@
 <!-- resources/js/views/Dashboard.vue -->
 <script setup>
-import { localDate, localMonth } from "@/utils/dates";
-import {
-    ref,
-    onMounted,
-    onUnmounted,
-    computed,
-    defineAsyncComponent,
-} from "vue";
+import { computed, defineAsyncComponent, inject, nextTick, onMounted, onUnmounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
-import OnboardingChecklist from "@/components/OnboardingChecklist.vue";
+import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, LoaderCircle, Mail, Menu, Plus } from "@lucide/vue";
+import api from "@/lib/axios";
+import { localMonth } from "@/utils/dates";
+import { compareDecimal, subtractDecimal } from "@/utils/decimal";
+import { formatCompact, formatRupiah, firstName, greeting } from "@/utils/formatters";
+import { accountTypeLabel, categoryStyle, creditAvailable, initials, shortDate, walletStyle } from "@/lib/ui";
+import { useTheme } from "@/composables/useTheme";
 import { useAccountStore } from "@/stores/account";
 import { useAuthStore } from "@/stores/auth";
 import { useBudgetStore } from "@/stores/budget";
-import { formatRupiah } from "@/utils/formatters";
-import AnimatedMoney from "@/components/AnimatedMoney.vue";
-import { addDecimal, compareDecimal, subtractDecimal } from "@/utils/decimal";
-const VueApexCharts = defineAsyncComponent(() => import("@/lib/charts"));
-import {
-    Plus,
-    TrendingUp,
-    TrendingDown,
-    Utensils,
-    Car,
-    ShoppingBag,
-    Briefcase,
-    Tag,
-    Target,
-    Wallet,
-    Building2,
-    Flame,
-    Plane,
-    Laptop,
-    Home,
-    Smartphone,
-    Gift,
-    Coins,
-    Eye,
-    EyeOff,
-    ArrowUpRight,
-    ArrowDownLeft,
-    ScanLine,
-    Send,
-    ChevronRight,
-    ChevronDown,
-    X,
-    CalendarDays,
-    UsersRound,
-    MessageCircle,
-    Tags,
-    Settings,
-    Mail,
-    Check,
-    LoaderCircle,
-} from "@lucide/vue";
-import api from "@/lib/axios";
-import { useTheme } from "@/composables/useTheme";
 import { useNotificationStore } from "@/stores/notification";
+import AnimatedMoney from "@/components/AnimatedMoney.vue";
+import OnboardingChecklist from "@/components/OnboardingChecklist.vue";
+import TransactionComposer from "@/components/TransactionComposer.vue";
+import ChatInput from "@/components/ui/ChatInput.vue";
+import EmptyState from "@/components/ui/EmptyState.vue";
+import WalletCard from "@/components/ui/WalletCard.vue";
+const VueApexCharts = defineAsyncComponent(() => import("@/lib/charts"));
 
+const router = useRouter();
+const openMenu = inject("openMenu", () => {});
 const accountStore = useAccountStore();
 const authStore = useAuthStore();
 const budgetStore = useBudgetStore();
-const notificationStore = useNotificationStore();
+const notify = useNotificationStore();
+const { accounts } = storeToRefs(accountStore);
+const { budgets, isLoading: loadingBudgets, totalBudgetLimit, totalBudgetSpent, totalBudgetPercentage } = storeToRefs(budgetStore);
+const { isDark } = useTheme();
 
-const { accounts, cashAvailableTotal, savingsCashTotal } = storeToRefs(accountStore);
-const {
-    budgets,
-    isLoading: isLoadingBudget,
-    totalBudgetLimit,
-    totalBudgetSpent,
-    totalBudgetPercentage,
-} = storeToRefs(budgetStore);
+const name = computed(() => firstName(authStore.user?.name));
+const today = new Date();
+const dateLine = today.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
+const monthName = today.toLocaleDateString("id-ID", { month: "long" });
+const daysLeft = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate() - today.getDate();
 
-const recentTransactions = ref([]);
-const emailReviewSummary = ref(null);
-const showAllApps = ref(false);
-const transactionsLoaded = ref(false);
-const isLoadingTransactions = ref(true);
-const netWorth = ref({
-    cash_total: "0.00",
-    investment_total: "0.00",
-    investment_in_transit: "0.00",
-    total_assets: "0.00",
+/* ── Privacy toggle ── */
+const visible = ref(localStorage.getItem("ledger:balance-visible") !== "false");
+function toggleVisible() {
+    visible.value = !visible.value;
+    localStorage.setItem("ledger:balance-visible", String(visible.value));
+}
+const masked = computed(() => !visible.value);
+function money(value) {
+    return visible.value ? formatRupiah(value) : "Rp ••••••";
+}
+
+/* ── Net worth ── */
+const netWorth = ref(null);
+const netWorthValue = computed(() => netWorth.value?.net_worth ?? netWorth.value?.total_assets ?? "0.00");
+const investmentTotal = computed(() => netWorth.value?.investment_total || "0.00");
+const liabilities = computed(() => netWorth.value?.liabilities_total || "0.00");
+const netParts = computed(() => {
+    const parts = [
+        { key: "Siap pakai", value: netWorth.value?.cash_total || "0.00" },
+        { key: "Investasi", value: investmentTotal.value },
+    ];
+    if (compareDecimal(liabilities.value, "0.00") > 0) parts.push({ key: "Utang kartu", value: `-${liabilities.value}`, neg: true });
+    return parts;
 });
-const goalFundingSummaries = ref([]);
-const isLoadingGoals = ref(true);
-const goalSummaryError = ref(false);
-const balanceVisible = ref(
-    localStorage.getItem("ledger:balance-visible") !== "false",
-);
-const activeWalletIndex = ref(0);
-let emailReviewTimer = null;
-let refreshingEmailReview = false;
-const walletDrag = ref(null);
-const walletDragOffset = ref(0);
-const lastWalletSwipeAt = ref(0);
-const walletCards = computed(() => {
-    const visibleAccounts = accounts.value.filter(
-        (account) => !account.is_archived && ["cash", "bank", "ewallet"].includes(account.type),
-    );
-    if (!visibleAccounts.length) return [];
-    const start = activeWalletIndex.value % visibleAccounts.length;
-    return visibleAccounts.map((_, offset) => {
-        const accountIndex = (start + offset) % visibleAccounts.length;
-        return { ...visibleAccounts[accountIndex], accountIndex, depth: offset };
+
+/* ── Wallet carousel ── */
+const walletAccounts = computed(() => accounts.value.filter((account) => !account.is_archived && ["cash", "bank", "ewallet", "credit_card"].includes(account.type)));
+const wallets = computed(() => {
+    const seen = {};
+    const cards = walletAccounts.value.map((account) => {
+        seen[account.type] = (seen[account.type] ?? -1) + 1;
+        const credit = creditAvailable(account);
+        const isCard = account.type === "credit_card";
+        return {
+            key: `a${account.id}`,
+            type: account.type,
+            typeLabel: isCard ? "Kartu kredit" : account.purpose === "savings" ? `${accountTypeLabel(account.type)} · tabungan` : accountTypeLabel(account.type),
+            name: isCard && credit !== null ? `Sisa limit ${account.name}` : account.name,
+            value: isCard ? (credit ?? account.credit_used ?? "0") : account.balance || "0",
+            note: isCard
+                ? compareDecimal(account.credit_used || "0", "0.00") > 0
+                    ? `Utang ${money(account.credit_used)}`
+                    : "Belum ada utang, mantap"
+                : account.purpose === "savings"
+                  ? "Uang tabungan, jangan dipakai jajan"
+                  : "Siap dipakai",
+            style: walletStyle(account.type, seen[account.type]),
+        };
     });
+    if (compareDecimal(investmentTotal.value, "0.00") > 0)
+        cards.push({ key: "inv", type: "investment", typeLabel: "Investasi", name: "Semua investasimu", value: investmentTotal.value, note: "Emas, reksa dana, dan lainnya", style: walletStyle("investment") });
+    return cards;
 });
-function toggleBalanceVisibility() {
-    balanceVisible.value = !balanceVisible.value;
-    localStorage.setItem(
-        "ledger:balance-visible",
-        String(balanceVisible.value),
-    );
+const scroller = ref(null);
+const activeWallet = ref(0);
+function onWalletScroll() {
+    const el = scroller.value;
+    if (!el?.firstElementChild) return;
+    const step = el.firstElementChild.getBoundingClientRect().width + 12;
+    activeWallet.value = Math.max(0, Math.min(wallets.value.length - 1, Math.round(el.scrollLeft / step)));
 }
-function privateMoney(value) {
-    return balanceVisible.value ? formatRupiah(value) : "Rp ••••••••";
+function scrollWallets(direction) {
+    const el = scroller.value;
+    if (!el?.firstElementChild) return;
+    const step = el.firstElementChild.getBoundingClientRect().width + 12;
+    el.scrollBy({ left: direction * step, behavior: "smooth" });
 }
-const emailReviewItems = computed(() => emailReviewSummary.value?.pending_preview || []);
-const emailReviewCount = computed(() => Number(emailReviewSummary.value?.pending_count || 0));
-const hasEmailConnection = computed(() => (emailReviewSummary.value?.connections || []).length > 0);
-const confirmingEmailImportId = ref(null);
-function emailBankLabel(code) {
-    return ({ bca: "BCA", blu: "blu", mandiri: "Mandiri", seabank: "SeaBank" })[String(code || "").toLowerCase()] || "Bank";
+function goToWallet(index) {
+    const el = scroller.value;
+    if (!el?.children[index]) return;
+    el.scrollTo({ left: el.children[index].offsetLeft - el.firstElementChild.offsetLeft, behavior: "smooth" });
 }
-function emailTypeLabel(type, method) {
-    if (type === "income") return "Pemasukan";
-    if (type === "expense") return "Pengeluaran";
-    if (type === "transfer") return "Transfer antar akun";
-    if (method === "qris") return "QRIS";
-    return "Perlu diklasifikasi";
+
+/* ── This month ── */
+const month = ref({ income: "0.00", expense: "0.00", categories: [] });
+const savings = computed(() => subtractDecimal(month.value.income || "0", month.value.expense || "0"));
+const savingsPositive = computed(() => compareDecimal(savings.value, "0.00") >= 0);
+const budgetLeft = computed(() => {
+    const left = subtractDecimal(totalBudgetLimit.value, totalBudgetSpent.value);
+    return compareDecimal(left, "0.00") > 0 ? left : "0.00";
+});
+const budgetRows = computed(() =>
+    [...budgets.value]
+        .sort((a, b) => Number(b.percentage || 0) - Number(a.percentage || 0))
+        .slice(0, 4)
+        .map((budget) => ({
+            id: budget.id,
+            name: budget.category?.name || "Kategori",
+            color: budget.category?.color,
+            left: budget.remaining_amount,
+            percent: Math.min(100, Number(budget.percentage || 0)),
+            state: Number(budget.percentage || 0) >= 100 ? "is-over" : Number(budget.percentage || 0) >= 80 ? "is-warn" : "",
+        })),
+);
+
+/* ── Cash flow chart ── */
+const flow = ref([]);
+const loadingFlow = ref(true);
+const hasFlow = computed(() => flow.value.some((row) => Number(row.income) > 0 || Number(row.expense) > 0));
+const chartSeries = computed(() => [
+    { name: "Masuk", type: "line", data: flow.value.map((row) => Number(row.income || 0)) },
+    { name: "Keluar", type: "area", data: flow.value.map((row) => Number(row.expense || 0)) },
+]);
+const chartOptions = computed(() => {
+    const ink = isDark.value ? "#F3F5F7" : "#0B0F0C";
+    const lime = isDark.value ? "#C4F25A" : "#5E9A00";
+    const muted = isDark.value ? "#98A1AE" : "#59625B";
+    return {
+        chart: { type: "line", toolbar: { show: false }, zoom: { enabled: false }, fontFamily: "Inter, sans-serif", parentHeightOffset: 0, animations: { speed: 500 } },
+        colors: [ink, lime],
+        stroke: { curve: "smooth", width: [2, 2.5], dashArray: [5, 0] },
+        fill: { type: ["solid", "gradient"], gradient: { shadeIntensity: 0, opacityFrom: 0.35, opacityTo: 0, stops: [0, 100] } },
+        markers: { size: 0, hover: { size: 5 } },
+        dataLabels: { enabled: false },
+        legend: { show: false },
+        grid: { borderColor: isDark.value ? "#1F242C" : "#ECEFEA", strokeDashArray: 0, padding: { left: 4, right: 4 } },
+        xaxis: { categories: flow.value.map((row) => row.label), labels: { style: { colors: muted, fontSize: "12px" } }, axisBorder: { show: false }, axisTicks: { show: false } },
+        yaxis: { labels: { style: { colors: muted, fontSize: "11px" }, formatter: (value) => formatCompact(value).replace("Rp ", "") } },
+        tooltip: { theme: isDark.value ? "dark" : "light", y: { formatter: (value) => (visible.value ? formatRupiah(value) : "Rp ••••••") } },
+    };
+});
+
+/* ── Recent + goals ── */
+const recent = ref([]);
+const loadingRecent = ref(true);
+const goal = ref(null);
+const loadingGoal = ref(true);
+function txTitle(tx) {
+    if (tx.type === "transfer") return tx.note || `Pindah ke ${tx.related_account?.name || "dompet lain"}`;
+    return tx.note || tx.category?.name || (tx.type === "income" ? "Pemasukan" : "Pengeluaran");
 }
-async function refreshEmailReviewSummary() {
-    if (refreshingEmailReview || document.visibilityState !== "visible") return;
-    refreshingEmailReview = true;
+function txMeta(tx) {
+    return [tx.type === "transfer" ? "Pindah dompet" : tx.category?.name || "Tanpa kategori", tx.account?.name, shortDate(tx.date)].filter(Boolean).join(" · ");
+}
+function txAmount(tx) {
+    if (!visible.value) return "Rp ••••••";
+    const sign = tx.type === "income" ? "+" : tx.type === "expense" ? "−" : "";
+    return `${sign}${formatRupiah(tx.amount || "0")}`;
+}
+
+/* ── Email review ── */
+const email = ref(null);
+const emailItems = computed(() => email.value?.pending_preview || []);
+const emailCount = computed(() => Number(email.value?.pending_count || 0));
+const confirmingId = ref(null);
+let emailTimer = null;
+function bankLabel(code) {
+    return { bca: "BCA", blu: "blu", mandiri: "Mandiri", seabank: "SeaBank" }[String(code || "").toLowerCase()] || "Bank";
+}
+async function refreshEmail() {
+    if (document.visibilityState !== "visible") return;
     try {
-        const response = await api.get("/api/integrations/email");
-        emailReviewSummary.value = response.data?.data || null;
-        // Without a connected mailbox there is nothing to refresh; stop polling.
-        const connected = (emailReviewSummary.value?.connections || []).some(
-            (connection) => connection.status === "connected",
-        );
-        if (!connected && emailReviewTimer) {
-            window.clearInterval(emailReviewTimer);
-            emailReviewTimer = null;
+        const { data } = await api.get("/api/integrations/email");
+        email.value = data?.data || null;
+        const connected = (email.value?.connections || []).some((c) => c.status === "connected");
+        if (!connected && emailTimer) {
+            window.clearInterval(emailTimer);
+            emailTimer = null;
         }
     } catch {
-        // Keep the dashboard usable if email status is temporarily unavailable.
-    } finally {
-        refreshingEmailReview = false;
+        /* the home page stays usable without it */
     }
 }
-async function confirmEmailImport(item) {
-    if (!item.quick_confirmable || confirmingEmailImportId.value) return;
-
-    confirmingEmailImportId.value = item.id;
+async function confirmEmail(item) {
+    if (!item.quick_confirmable || confirmingId.value) return;
+    confirmingId.value = item.id;
     try {
         await api.post(`/api/integrations/email/imports/${item.id}/confirm`, {
             account_id: Number(item.account_id),
-            related_account_id: item.related_account_id
-                ? Number(item.related_account_id)
-                : null,
+            related_account_id: item.related_account_id ? Number(item.related_account_id) : null,
             direction: item.type === "transfer" ? item.direction : null,
             type: item.type,
             amount: item.amount,
             date: item.date,
             note: item.note || "Transaksi dari Gmail",
         });
-        notificationStore.notify({
-            message: "Transaksi email berhasil dicatat.",
-            type: "success",
-        });
+        notify.notify({ message: "Transaksi dari email sudah dicatat.", type: "success" });
         window.dispatchEvent(new Event("ledger:data-changed"));
-        await refreshEmailReviewSummary();
+        await refreshEmail();
     } catch (error) {
-        const message =
-            error.response?.data?.message ||
-            "Transaksi belum dapat dicatat. Buka tinjauan untuk memeriksa datanya.";
-        notificationStore.notify({ message, type: "error" });
+        notify.notify({ message: error.response?.data?.message || "Belum bisa dicatat. Cek dulu di halaman email ya.", type: "error" });
     } finally {
-        confirmingEmailImportId.value = null;
+        confirmingId.value = null;
     }
 }
-function getWalletIcon(type) {
-    if (type === "bank") return Building2;
-    if (type === "ewallet") return Smartphone;
-    return Wallet;
-}
-function getWalletTypeLabel(type) {
-    if (type === "bank") return "Rekening bank";
-    if (type === "ewallet") return "E-wallet";
-    return "Uang tunai";
-}
-function showWallet(index) {
-    const count = walletCards.value.length;
-    if (count < 2) return;
-    activeWalletIndex.value = (index + count) % count;
-}
-function moveWallet(direction) {
-    showWallet(activeWalletIndex.value + direction);
-}
-function startWalletSwipe(event) {
-    if (walletCards.value.length < 2) return;
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    walletDrag.value = { pointerId: event.pointerId, startX: event.clientX };
-    walletDragOffset.value = 0;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-}
-function moveWalletSwipe(event) {
-    if (walletDrag.value?.pointerId !== event.pointerId) return;
-    const distance = event.clientX - walletDrag.value.startX;
-    walletDragOffset.value = Math.max(-128, Math.min(128, distance * 0.88));
-}
-function endWalletSwipe(event) {
-    if (walletDrag.value?.pointerId !== event.pointerId) return;
-    const distance = event.clientX - walletDrag.value.startX;
-    walletDrag.value = null;
-    if (Math.abs(distance) >= 48) {
-        lastWalletSwipeAt.value = Date.now();
-        moveWallet(distance < 0 ? 1 : -1);
-    }
-    walletDragOffset.value = 0;
-}
-function cancelWalletSwipe() {
-    walletDrag.value = null;
-    walletDragOffset.value = 0;
-}
-function handleWalletDeckClick() {
-    if (walletCards.value.length < 2 || Date.now() - lastWalletSwipeAt.value < 350) return;
-    moveWallet(1);
-}
-function privateTxMoney(tx) {
-    if (!balanceVisible.value) return "Rp ••••••";
-    return `${tx.type === "income" ? "+" : "-"}${formatRupiah(tx.amount || "0.00")}`;
-}
-const monthlySavings = computed(() =>
-    subtractDecimal(monthlyIncome.value, monthlyExpense.value),
-);
-const investmentAssets = computed(() =>
-    addDecimal(
-        netWorth.value.investment_market_value || "0.00",
-        netWorth.value.investment_book_value_fallback || "0.00",
-    ),
-);
-const monthlyReport = ref({ income: "0.00", expense: "0.00", categories: [] });
-const cashFlowMonths = ref([]);
-const cashFlowIncome = ref([]);
-const cashFlowExpense = ref([]);
-const isLoadingCashFlow = ref(true);
-const chartPanel = ref(null);
-const planningPanel = ref(null);
-const activityPanel = ref(null);
-const chartVisible = ref(false);
-let sectionObserver;
-const sectionLoaders = new WeakMap();
 
-// Map Ikon untuk Transaksi
-const iconMap = {
-    makanan: Utensils,
-    transportasi: Car,
-    belanja: ShoppingBag,
-    pendapatan: Briefcase,
-    gaji: Briefcase,
-};
-
-function getCategoryIcon(categoryName) {
-    if (!categoryName) return Tag;
-    const key = categoryName.toLowerCase();
-    for (const k in iconMap) {
-        if (key.includes(k)) return iconMap[k];
-    }
-    return Tag;
-}
-
-// Sama seperti iconMap di Goal.vue, supaya ikon goal konsisten di seluruh app
-const goalIconMap = {
-    plane: Plane,
-    laptop: Laptop,
-    car: Car,
-    home: Home,
-    smartphone: Smartphone,
-    gift: Gift,
-    coins: Coins,
-};
-const dashboardShortcuts = [
-    { label: "Keuangan bersama", detail: "Atur keuangan bareng", path: "/kolaborasi", icon: UsersRound },
-    { label: "Pindai bukti", detail: "Catat dari struk", path: "/scan", icon: ScanLine },
-    { label: "WhatsApp", detail: "Catat lewat chat", path: "/settings/whatsapp", icon: MessageCircle },
-    { label: "Kategori", detail: "Kelola kategori", path: "/categories", icon: Tags },
-    { label: "Pengaturan", detail: "Akun dan preferensi", path: "/settings", icon: Settings },
-];
-function getGoalIcon(iconName) {
-    return goalIconMap[iconName] || Target;
-}
-
-function getCurrentMonthStr() {
-    // Format sama seperti currentMonth di Budget.vue: localMonth()
-    return localMonth();
-}
-const currentMonthStr = computed(() => getCurrentMonthStr());
-
-// 1. Total Pemasukan Bulan Ini (real, difilter bulan berjalan)
-const monthlyIncome = computed(() =>
-    String(monthlyReport.value.income ?? "0.00"),
-);
-const monthlyExpense = computed(() =>
-    String(monthlyReport.value.expense ?? "0.00"),
-);
-
-// 3. Sisa Anggaran bulanan — REAL, dari budget store (bukan dihitung ulang dari transaksi,
-// karena totalBudgetSpent di store sudah dihitung per kategori yang di-budget-kan)
-const hasBudgetSet = computed(() => budgets.value.length > 0);
-const remainingBudget = computed(() => {
-    const remaining = subtractDecimal(
-        totalBudgetLimit.value,
-        totalBudgetSpent.value,
-    );
-    return compareDecimal(remaining, "0.00") > 0 ? remaining : "0.00";
-});
-
-// 4. Kategori Pengeluaran Terbesar Bulan Ini (real, insight baru)
-const topSpendingCategory = computed(
-    () => monthlyReport.value.categories[0] || null,
-);
-
-// 5. Goal prioritas — REAL, dari goal store (progress_percent & remaining_amount
-// sudah dihitung backend, sama seperti priorityGoal di Goal.vue)
-const activeGoal = computed(() => {
-    const funding = goalFundingSummaries.value[0];
-    if (!funding) return null;
-    const remaining = subtractDecimal(
-        funding.target_amount || "0.00",
-        funding.current_amount || "0.00",
-    );
-    return {
-        ...funding,
-        progress_percent: funding.savings_progress_percent ?? 0,
-        remaining_to_target: compareDecimal(remaining, "0.00") > 0 ? remaining : "0.00",
-    };
-});
-
-// Apex chart config: Arus Kas 6 Bulan Terakhir
-const cashFlowSeries = computed(() => [
-    { name: "Pemasukan", data: cashFlowIncome.value },
-    { name: "Pengeluaran", data: cashFlowExpense.value },
-]);
-const hasCashFlowData = computed(
-    () => cashFlowIncome.value.some((value) => value > 0) || cashFlowExpense.value.some((value) => value > 0),
-);
-
-const { isDark } = useTheme();
-const cashFlowChartOptions = computed(() => ({
-    chart: {
-        type: "area",
-        toolbar: { show: false },
-        fontFamily: "inherit",
-        parentHeightOffset: 0,
-    },
-    dataLabels: { enabled: false },
-    stroke: { curve: "smooth", width: 2.5 },
-    colors: isDark.value ? ["#0DF2A6", "#FF6B6B"] : ["#08796D", "#B75A4E"],
-    fill: { type: "gradient", gradient: { opacityFrom: 0.35, opacityTo: 0 } },
-    grid: {
-        borderColor: isDark.value ? "rgba(255,255,255,0.10)" : "rgba(16,36,29,0.10)",
-        strokeDashArray: 3,
-    },
-    legend: { show: false },
-    xaxis: {
-        categories: cashFlowMonths.value.map((m) => m.label),
-        labels: {
-            style: { fontSize: "11px", fontWeight: 700, colors: isDark.value ? "#94A3B8" : "#5B6B64" },
-        },
-        axisBorder: { show: false },
-        axisTicks: { show: false },
-    },
-    yaxis: {
-        labels: {
-            style: { fontSize: "11px", fontWeight: 600, colors: isDark.value ? "#94A3B8" : "#5B6B64" },
-            formatter: (val) => formatRupiah(val),
-        },
-    },
-    tooltip: { theme: isDark.value ? "dark" : "light", y: { formatter: (val) => formatRupiah(val) } },
-}));
-
-function getLastNMonths(n) {
-    const months = [];
-    const now = new Date();
-    for (let i = n - 1; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const monthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-        const label = d.toLocaleDateString("id-ID", { month: "short" });
-        months.push({ monthStr, label });
-    }
-    return months;
-}
-
+/* ── Loading ── */
 let refreshing = false;
-let refreshAgain = false;
-let cashFlowLoaded = false;
-let planningLoaded = false;
-let activityLoaded = false;
-async function refreshDashboard() {
+let again = false;
+async function refresh() {
     if (refreshing) {
-        refreshAgain = true;
+        again = true;
         return;
     }
     refreshing = true;
     try {
-        const requests = [
+        await Promise.all([
             accountStore.fetchAccounts(),
-            accountStore.fetchAllocationSummary(),
-            fetchDashboardSummary(),
-            fetchNetWorthData(),
-        ];
-        if (cashFlowLoaded) requests.push(fetchCashFlowData());
-        if (planningLoaded) requests.push(fetchPlanningData());
-        if (activityLoaded) requests.push(fetchTransactionsData());
-        await Promise.all(requests);
+            budgetStore.fetchBudgets(localMonth()),
+            api.get("/api/reports/net-worth").then(({ data }) => (netWorth.value = data.data)).catch(() => {}),
+            api.get("/api/reports/dashboard-summary", { params: { month: localMonth() } }).then(({ data }) => (month.value = data.data)).catch(() => {}),
+            api
+                .get("/api/transactions", { params: { limit: 5 } })
+                .then(({ data }) => (recent.value = data.data || []))
+                .catch(() => {})
+                .finally(() => (loadingRecent.value = false)),
+            api
+                .get("/api/goals/funding-summary")
+                .then(({ data }) => (goal.value = (data.data || [])[0] || null))
+                .catch(() => {})
+                .finally(() => (loadingGoal.value = false)),
+            api
+                .get("/api/reports/cash-flow", { params: { months: 6 } })
+                .then(({ data }) => (flow.value = data.data || []))
+                .catch(() => {})
+                .finally(() => (loadingFlow.value = false)),
+        ]);
     } finally {
         refreshing = false;
-        if (refreshAgain) {
-            refreshAgain = false;
-            void refreshDashboard();
+        if (again) {
+            again = false;
+            void refresh();
         }
+        await nextTick();
+        onWalletScroll();
     }
 }
+const goalPercent = computed(() => Math.min(100, Number(goal.value?.savings_progress_percent || 0)));
+const goalLeft = computed(() => {
+    if (!goal.value) return "0.00";
+    const left = subtractDecimal(goal.value.target_amount || "0", goal.value.current_amount || "0");
+    return compareDecimal(left, "0.00") > 0 ? left : "0.00";
+});
+const totalAccountsLabel = computed(() => {
+    const count = walletAccounts.value.filter((a) => a.type !== "credit_card").length;
+    const bits = [`${count} dompet`];
+    if (compareDecimal(investmentTotal.value, "0.00") > 0) bits.push("investasi");
+    let text = bits.join(" + ");
+    if (compareDecimal(liabilities.value, "0.00") > 0) text += ", sudah dipotong utang kartu";
+    return text;
+});
 
-function fetchPlanningData() {
-    return Promise.all([
-        budgetStore.fetchBudgets(localMonth()),
-        fetchGoalFundingSummaries(),
-    ]);
+/* ── The desktop composer panel only exists on wide screens ── */
+const wideQuery = window.matchMedia("(min-width: 1280px)");
+const wide = ref(wideQuery.matches);
+const onWide = (event) => (wide.value = event.matches);
+wideQuery.addEventListener?.("change", onWide);
+onUnmounted(() => wideQuery.removeEventListener?.("change", onWide));
+
+/* ── Chat line on the home page opens the composer with the sentence ── */
+const chat = ref("");
+function sendChat(text) {
+    router.push({ path: "/transactions/create", query: { q: text } });
 }
 
-async function fetchDashboardSummary() {
-    try {
-        const response = await api.get("/api/reports/dashboard-summary", {
-            params: { month: localMonth() },
-        });
-        monthlyReport.value = response.data.data;
-    } catch (err) {
-        console.warn("Gagal memuat ringkasan bulan ini:", err.message);
-    }
-}
-
-async function fetchGoalFundingSummaries() {
-    if (goalFundingSummaries.value.length === 0) isLoadingGoals.value = true;
-    goalSummaryError.value = false;
-    try {
-        const response = await api.get("/api/goals/funding-summary");
-        goalFundingSummaries.value = Array.isArray(response.data.data)
-            ? response.data.data
-            : [];
-    } catch (err) {
-        console.warn("Gagal memuat pendanaan target:", err.message);
-        if (goalFundingSummaries.value.length === 0)
-            goalSummaryError.value = true;
-    } finally {
-        isLoadingGoals.value = false;
-    }
-}
-
-async function fetchNetWorthData() {
-    try {
-        const response = await api.get("/api/reports/net-worth");
-        netWorth.value = response.data.data;
-    } catch (err) {
-        console.warn("Gagal memuat total aset:", err.message);
-    }
-}
 onMounted(() => {
-    void refreshDashboard();
-    void refreshEmailReviewSummary();
-    emailReviewTimer = window.setInterval(refreshEmailReviewSummary, 60000);
-    window.addEventListener("ledger:data-changed", refreshDashboard);
-
-    const loadSection = (element, load) => {
-        if (!element) return;
-        if (sectionObserver) {
-            sectionObserver.observe(element);
-            sectionLoaders.set(element, load);
-        } else {
-            load();
-        }
-    };
-
-    if ("IntersectionObserver" in window) {
-        sectionObserver = new IntersectionObserver(
-            (entries) => {
-                for (const entry of entries) {
-                    if (!entry.isIntersecting) continue;
-                    const load = sectionLoaders.get(entry.target);
-                    sectionObserver.unobserve(entry.target);
-                    load?.();
-                }
-            },
-            { rootMargin: "200px" },
-        );
-    }
-
-    loadSection(chartPanel.value, () => {
-        chartVisible.value = true;
-        if (!cashFlowLoaded) {
-            cashFlowLoaded = true;
-            void fetchCashFlowData();
-        }
-    });
-    loadSection(planningPanel.value, () => {
-        if (!planningLoaded) {
-            planningLoaded = true;
-            void fetchPlanningData();
-        }
-    });
-    loadSection(activityPanel.value, () => {
-        if (!activityLoaded) {
-            activityLoaded = true;
-            void fetchTransactionsData();
-        }
-    });
+    void refresh();
+    void refreshEmail();
+    emailTimer = window.setInterval(refreshEmail, 60000);
+    window.addEventListener("ledger:data-changed", refresh);
 });
 onUnmounted(() => {
-    window.clearInterval(emailReviewTimer);
-    window.removeEventListener("ledger:data-changed", refreshDashboard);
-    sectionObserver?.disconnect();
+    window.clearInterval(emailTimer);
+    window.removeEventListener("ledger:data-changed", refresh);
 });
-
-async function fetchTransactionsData() {
-    isLoadingTransactions.value = !transactionsLoaded.value;
-    try {
-        const response = await api.get("/api/transactions?limit=5");
-        recentTransactions.value = response.data.data || response.data || [];
-    } catch (err) {
-        console.warn("Gagal memuat data transaksi:", err.message);
-    } finally {
-        transactionsLoaded.value = true;
-        isLoadingTransactions.value = false;
-    }
-}
-
-async function fetchCashFlowData() {
-    // Keep the current chart visible during refreshes after a transaction change.
-    isLoadingCashFlow.value = cashFlowIncome.value.length === 0;
-    if (cashFlowMonths.value.length === 0) {
-        cashFlowMonths.value = getLastNMonths(6);
-    }
-    try {
-        const res = await api.get("/api/reports/cash-flow", {
-            params: { months: 6 },
-        });
-        const rows = res.data.data || [];
-        cashFlowMonths.value = rows.map((r) => ({
-            monthStr: r.month,
-            label: r.label,
-        }));
-        cashFlowIncome.value = rows.map((r) => Number(r.income || 0));
-        cashFlowExpense.value = rows.map((r) => Number(r.expense || 0));
-    } catch (err) {
-        console.warn("Gagal memuat data arus kas:", err.message);
-        if (cashFlowIncome.value.length === 0) {
-            cashFlowIncome.value = cashFlowMonths.value.map(() => 0);
-            cashFlowExpense.value = cashFlowMonths.value.map(() => 0);
-        }
-    } finally {
-        isLoadingCashFlow.value = false;
-    }
-}
 </script>
 
 <template>
-    <div class="app-page cashlog-home">
-        <header class="home-heading">
-            <div>
-                <p class="home-date">{{ new Date().toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" }) }}</p>
-                <h1>Ringkasan keuangan</h1>
-                <p class="home-subtitle">Hai {{ authStore.user?.name || "" }}, ini yang perlu kamu tahu hari ini.</p>
-            </div>
-        </header>
-
-        <OnboardingChecklist />
-
-        <section v-if="hasEmailConnection" class="home-email-review" :class="{ 'has-pending': emailReviewCount > 0 }" aria-labelledby="email-review-title">
-            <div class="home-email-review-main">
-                <span class="home-email-review-icon" aria-hidden="true"><Mail /></span>
-                <div class="home-email-review-copy">
-                    <div class="home-email-review-heading">
-                        <h2 id="email-review-title">{{ emailReviewCount > 0 ? "Transaksi email menunggu" : "Tinjauan transaksi email" }}</h2>
-                        <span v-if="emailReviewCount > 0" class="home-email-review-count" role="status" aria-atomic="true" :aria-label="`${emailReviewCount} transaksi email menunggu ditinjau`">{{ emailReviewCount }} menunggu</span>
+    <div class="app-page home cashlog-home">
+        <div class="home-layout">
+            <div class="home-main">
+                <!-- Greeting -->
+                <header class="home-head">
+                    <div class="home-hello">
+                        <span class="avatar lg:hidden" aria-hidden="true">{{ name.charAt(0).toUpperCase() }}</span>
+                        <div class="min-w-0">
+                            <span class="home-sub lg:hidden">{{ greeting() }}</span>
+                            <span class="home-sub hidden lg:block">{{ dateLine }}. Semoga harimu lancar!</span>
+                            <h1>Hai, {{ name }}!</h1>
+                        </div>
                     </div>
-                    <p v-if="emailReviewCount > 0">Tinjau transaksi atau konfirmasi langsung jika rinciannya sudah tepat.</p>
-                    <p v-else>Tidak ada transaksi email yang menunggu.</p>
-                </div>
-            </div>
-
-            <ul v-if="emailReviewItems.length" class="home-email-review-list">
-                <li v-for="item in emailReviewItems" :key="item.id" class="home-email-review-item">
-                    <span class="home-email-review-item-icon" aria-hidden="true"><Mail /></span>
-                    <span class="home-email-review-item-copy">
-                        <b>{{ emailBankLabel(item.bank_code) }} · {{ emailTypeLabel(item.type, item.method) }}</b>
-                        <small>{{ item.counterparty_name || item.email || "Email bank" }}<span v-if="item.account_name"> · {{ item.account_name }}</span><span v-if="item.date"> · {{ new Date(`${item.date}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) }}</span></small>
-                    </span>
-                    <span class="home-email-review-item-actions">
-                        <strong>{{ item.amount ? privateMoney(item.amount) : "Nominal belum terbaca" }}</strong>
-                        <router-link
-                            to="/settings/email"
-                            class="home-email-review-link home-email-review-item-review"
-                        >Tinjau sekarang<ChevronRight aria-hidden="true" /></router-link>
-                        <button
-                            v-if="item.quick_confirmable"
-                            type="button"
-                            class="home-email-review-item-confirm"
-                            :disabled="confirmingEmailImportId !== null"
-                            :aria-label="confirmingEmailImportId === item.id ? 'Mencatat transaksi' : `Konfirmasi ${emailTypeLabel(item.type, item.method)} dari ${item.counterparty_name || emailBankLabel(item.bank_code)}`"
-                            @click="confirmEmailImport(item)"
-                        >
-                            <LoaderCircle v-if="confirmingEmailImportId === item.id" class="animate-spin" aria-hidden="true" />
-                            <Check v-else aria-hidden="true" />
-                            {{ confirmingEmailImportId === item.id ? "Mencatat…" : "Konfirmasi" }}
+                    <div class="home-head-actions">
+                        <ChatInput v-model="chat" class="hidden lg:flex home-head-chat" @submit="sendChat" />
+                        <button type="button" class="icon-btn" :aria-label="visible ? 'Sembunyikan nominal' : 'Tampilkan nominal'" :aria-pressed="!visible" @click="toggleVisible">
+                            <Eye v-if="visible" aria-hidden="true" /><EyeOff v-else aria-hidden="true" />
                         </button>
-                    </span>
-                </li>
-                <li v-if="emailReviewCount > emailReviewItems.length" class="home-email-review-more">+{{ emailReviewCount - emailReviewItems.length }} transaksi lainnya menunggu</li>
-            </ul>
-
-            <div v-if="emailReviewCount === 0" class="home-email-review-action">
-                <span class="home-email-review-clear"><span aria-hidden="true">✓</span> Semua sudah ditinjau</span>
-                <router-link to="/settings/email" class="home-email-review-link">Buka integrasi email<ChevronRight aria-hidden="true" /></router-link>
-            </div>
-        </section>
-
-        <section v-if="!accountStore.isLoading && accountStore.accounts.length === 0" class="home-onboarding">
-            <div><b>Mulai dari dompet pertamamu</b><p>Tambahkan rekening, e-wallet, atau uang tunai untuk melihat posisi keuangan.</p></div>
-            <router-link to="/accounts" class="primary-button"><Plus class="w-4 h-4" />Tambah akun</router-link>
-        </section>
-
-        <section class="home-overview" aria-label="Ringkasan keuangan hari ini">
-            <div class="home-cash">
-                <div class="home-cash-head"><span>Dompetmu</span><button class="home-visibility" @click="toggleBalanceVisibility" :aria-label="balanceVisible ? 'Sembunyikan nominal' : 'Tampilkan nominal'"><Eye v-if="balanceVisible"/><EyeOff v-else/></button></div>
-
-                <div
-                    v-if="accountStore.isLoading"
-                    class="home-wallet-loading skeleton-surface"
-                    role="status"
-                    aria-label="Memuat dompet"
-                >
-                    <div class="wallet-loading-card">
-                        <div class="flex items-center justify-between"><i class="skeleton-block skeleton-dot"/><i class="skeleton-block skeleton-line" style="width:48px"/></div>
-                        <i class="skeleton-block skeleton-line" style="width:34%;height:8px;margin-top:18px"/>
-                        <i class="skeleton-block skeleton-line" style="width:62%;height:22px;margin-top:9px"/>
-                        <i class="skeleton-block skeleton-line" style="width:100%;height:1px;margin-top:14px"/>
-                        <span class="sr-only">Memuat dompet…</span>
+                        <button type="button" class="icon-btn lg:hidden" aria-label="Buka semua menu" @click="openMenu"><Menu aria-hidden="true" /></button>
                     </div>
-                </div>
-                <div
-                    v-else-if="walletCards.length"
-                    class="home-wallet-deck"
-                    :class="{ 'has-multiple-wallets': walletCards.length > 1, 'is-dragging': walletDrag !== null }"
-                    role="group"
-                    aria-roledescription="kartu dompet"
-                    :aria-label="walletCards.length > 1 ? 'Kartu saldo dompet. Geser atau ketuk untuk melihat dompet lain; gunakan tombol panah saat fokus.' : 'Kartu saldo dompet.'"
-                    :tabindex="walletCards.length > 1 ? 0 : undefined"
-                    @pointerdown="startWalletSwipe"
-                    @pointermove="moveWalletSwipe"
-                    @pointerup="endWalletSwipe"
-                    @pointercancel="cancelWalletSwipe"
-                    @lostpointercapture="cancelWalletSwipe"
-                    @click="handleWalletDeckClick"
-                    @keydown.left.prevent="moveWallet(-1)"
-                    @keydown.right.prevent="moveWallet(1)"
-                >
-                    <div class="home-wallet-stack">
-                        <article
-                            v-for="wallet in walletCards"
-                            :key="wallet.id"
-                            class="home-wallet-card wallet-card"
-                            :class="{ 'is-front': wallet.depth === 0, 'is-hidden': wallet.depth > 2 }"
-                            :style="{ '--wallet-accent': wallet.color || 'var(--accent)', '--wallet-depth': Math.min(wallet.depth, 3), '--deck-offset': `${Math.min(wallet.depth, 3) * 8}px`, '--deck-offset-x': `${Math.min(wallet.depth, 3) * 12}px`, '--deck-zoffset': `${Math.min(wallet.depth, 3) * -3}px`, '--deck-scale': String(1 - Math.min(wallet.depth, 3) * 0.018), '--deck-z': String(4 - Math.min(wallet.depth, 3)), '--deck-drag-x': `${walletDragOffset * (wallet.depth === 0 ? 1 : 0.16)}px` }"
-                            :aria-hidden="wallet.depth !== 0"
-                        >
-                            <div class="home-wallet-card-top">
-                                <span class="home-wallet-emblem" :style="{ color: wallet.color || 'var(--accent)' }">
-                                    <component :is="getWalletIcon(wallet.type)" aria-hidden="true" />
-                                </span>
-                                <span class="home-wallet-type">{{ getWalletTypeLabel(wallet.type) }}</span>
-                                <span class="home-wallet-card-count">{{ String(wallet.accountIndex + 1).padStart(2, '0') }} / {{ String(walletCards.length).padStart(2, '0') }}</span>
+                </header>
+
+                <!-- Total + wallets -->
+                <section class="home-hero" aria-label="Hartamu">
+                    <div class="home-total">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="home-sub">Total hartamu</span>
+                            <span v-if="netWorth" class="badge" :class="savingsPositive ? 'badge-accent' : 'badge-neg'">
+                                {{ savingsPositive ? "+" : "−" }}{{ visible ? formatCompact(savings.replace("-", "")) : "Rp •••" }} bulan ini
+                            </span>
+                        </div>
+                        <div v-if="!netWorth" class="skeleton-block skeleton-line mt-2" style="width: 70%; height: 38px" />
+                        <strong v-else class="home-total-value"><AnimatedMoney :value="netWorthValue" :masked="masked" /></strong>
+                        <span class="home-sub lg:hidden">{{ totalAccountsLabel }}</span>
+                        <dl class="home-total-parts hidden lg:flex">
+                            <div v-for="part in netParts" :key="part.key">
+                                <dt>{{ part.key }}</dt>
+                                <dd class="money" :class="{ 'money-neg': part.neg }">{{ part.neg ? "−" + money(part.value.replace("-", "")) : money(part.value) }}</dd>
                             </div>
-                            <span class="wallet-contactless" aria-hidden="true"><i></i><i></i><i></i></span>
-                            <span class="wallet-payment-chip" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-                            <div class="home-wallet-card-balance">
-                                <span>Saldo {{ wallet.purpose === 'savings' ? 'tabungan' : 'tersedia' }}</span>
-                                <strong><AnimatedMoney :value="wallet.balance || '0'" :masked="!balanceVisible" /></strong>
-                            </div>
-                            <div class="home-wallet-card-bottom">
-                                <b>{{ wallet.name }}</b>
-                                <span>{{ wallet.purpose === 'savings' ? 'Tabungan' : 'Operasional' }}</span>
-                            </div>
-                        </article>
+                        </dl>
                     </div>
-                </div>
-                <div v-else class="home-wallet-empty">Tambahkan dompet untuk melihat saldo di sini.</div>
 
-                <div class="home-cash-total">
-                    <div><span>Kas tersedia</span><strong><AnimatedMoney :value="cashAvailableTotal" :masked="!balanceVisible" /></strong></div>
-                    <router-link to="/accounts">Semua akun <ChevronRight /></router-link>
-                </div>
-                <div class="home-action-row">
-                    <router-link to="/transactions/create?type=expense"><ArrowUpRight /><span>Keluar</span></router-link>
-                    <router-link to="/transactions/create?type=income"><ArrowDownLeft /><span>Masuk</span></router-link>
-                    <router-link to="/transactions/create?type=transfer"><Send /><span>Transfer</span></router-link>
-                    <router-link to="/scan"><ScanLine /><span>Pindai</span></router-link>
-                </div>
-            </div>
-            <div class="home-daily-brief">
-                <div class="brief-heading"><span class="brief-signal"><CalendarDays /></span><div><span>Ringkasan bulan ini</span><small>{{ new Date().toLocaleDateString("id-ID", { month: "long", year: "numeric" }) }}</small></div></div>
-                <div class="brief-net"><span>Selisih pemasukan dan pengeluaran</span><strong :class="compareDecimal(monthlySavings, '0') >= 0 ? 'positive' : 'negative'"><AnimatedMoney :value="monthlySavings" :masked="!balanceVisible" /></strong></div>
-                <div class="brief-pair"><div><span><i class="brief-dot income-dot"></i>Pemasukan</span><b><AnimatedMoney :value="monthlyIncome" :masked="!balanceVisible" /></b></div><div><span><i class="brief-dot expense-dot"></i>Pengeluaran</span><b><AnimatedMoney :value="monthlyExpense" :masked="!balanceVisible" /></b></div></div>
-                <router-link to="/report" class="brief-link">Telusuri arus kas <ArrowUpRight /></router-link>
-            </div>
-        </section>
-
-        <article ref="activityPanel" class="home-activity home-activity-featured" aria-label="Aktivitas terbaru">
-            <div class="home-section-head"><div><span class="home-overline">TERBARU</span><h2>Aktivitas</h2></div><router-link to="/transactions" aria-label="Lihat semua aktivitas">Semua <ChevronRight /></router-link></div>
-            <div v-if="isLoadingTransactions" class="home-tx-list" role="status" aria-label="Memuat aktivitas">
-                <div v-for="i in 4" :key="i" class="skeleton-row">
-                    <span class="skeleton-block skeleton-dot" />
-                    <span class="skeleton-copy"><i class="skeleton-block skeleton-line" style="width:58%"/><i class="skeleton-block skeleton-line" style="width:38%;height:8px"/></span>
-                    <i class="skeleton-block skeleton-line" style="width:68px"/>
-                </div>
-            </div>
-            <div v-else-if="recentTransactions.length === 0" class="home-empty roomy">Belum ada transaksi.<router-link to="/transactions/create">Catat yang pertama <ArrowUpRight /></router-link></div>
-            <div v-else class="home-tx-list"><div v-for="tx in recentTransactions" :key="tx.id" class="home-tx-row"><span class="home-tx-mark" :class="tx.type"><component :is="getCategoryIcon(tx.category?.name)" /></span><div class="home-tx-info"><b>{{ tx.note || tx.category?.name || "Transaksi" }}</b><small>{{ tx.category?.name || "Umum" }} · {{ tx.date }}</small></div><strong :class="tx.type">{{ privateTxMoney(tx) }}</strong></div></div>
-        </article>
-
-        <section ref="planningPanel" class="home-plan-grid" aria-label="Rencana keuangan">
-            <router-link to="/budget" class="home-budget">
-                <div class="home-section-head"><div><span class="home-overline">BATAS BELANJA</span><h2>Anggaran</h2></div><ChevronRight /></div>
-                <template v-if="isLoadingBudget"><div class="home-skeleton" aria-label="Memuat anggaran" /></template>
-                <template v-else-if="hasBudgetSet"><strong><AnimatedMoney :value="remainingBudget" :masked="!balanceVisible" /></strong><p>tersisa dari batas <AnimatedMoney :value="totalBudgetLimit" :masked="!balanceVisible" /></p><div class="home-meter" role="progressbar" :aria-valuenow="totalBudgetPercentage" aria-valuemin="0" aria-valuemax="100" :aria-label="`${totalBudgetPercentage}% anggaran terpakai`"><i :style="{ transform: `scaleX(${Math.min(100, totalBudgetPercentage) / 100})` }" /></div><small>{{ totalBudgetPercentage }}% digunakan · <AnimatedMoney :value="totalBudgetSpent" :masked="!balanceVisible" /> terpakai</small></template>
-                <div v-else class="home-empty">Belum ada batas belanja. <b>Atur anggaran <ArrowUpRight /></b></div>
-            </router-link>
-            <router-link to="/goals" class="home-goal">
-                <div class="home-section-head"><div><span class="home-overline">MOMENTUM MENABUNG</span><h2>Target utama</h2></div><ChevronRight /></div>
-                <div v-if="isLoadingGoals" class="home-skeleton" aria-label="Memuat target" />
-                <div v-else-if="goalSummaryError" class="home-empty">Target belum dapat dimuat.</div>
-                <template v-else-if="activeGoal"><div class="home-goal-name"><span class="goal-glyph"><component :is="getGoalIcon(activeGoal.icon)" /></span><div><b>{{ activeGoal.name }}</b><small><AnimatedMoney :value="activeGoal.current_amount" :masked="!balanceVisible" /> terkumpul dari <AnimatedMoney :value="activeGoal.target_amount" :masked="!balanceVisible" /></small></div></div><div class="home-meter goal-meter" role="progressbar" :aria-valuenow="activeGoal.progress_percent" aria-valuemin="0" aria-valuemax="100" :aria-label="`${activeGoal.progress_percent}% target tercapai`"><i :style="{ transform: `scaleX(${Math.min(100, activeGoal.progress_percent || 0) / 100})` }" /></div><small>{{ activeGoal.progress_percent }}% tercapai · kurang <AnimatedMoney :value="activeGoal.remaining_to_target" :masked="!balanceVisible" /></small></template>
-                <div v-else class="home-empty">Belum ada target tabungan. <b>Buat target <ArrowUpRight /></b></div>
-            </router-link>
-            <router-link to="/investasi" class="home-investments"><span class="home-overline">ASET TERCATAT</span><div class="investment-value"><span>Emas + RDPU</span><Wallet /><strong><AnimatedMoney :value="investmentAssets" :masked="!balanceVisible" /></strong></div><div class="investment-foot"><span>Nilai aset saat ini</span><span v-if="compareDecimal(netWorth.investment_in_transit, '0.00') > 0">{{ privateMoney(netWorth.investment_in_transit) }} diproses</span><span v-else>Kelola portofolio <ArrowUpRight /></span></div></router-link>
-        </section>
-
-        <section class="home-apps" aria-labelledby="home-apps-title">
-            <div class="home-section-head"><div><span class="home-overline">AKSES CEPAT</span><h2 id="home-apps-title">Aplikasi pilihan</h2></div></div>
-            <div class="home-app-grid">
-                <router-link v-for="shortcut in dashboardShortcuts.slice(0, 4)" :key="shortcut.path" :to="shortcut.path" class="home-app-tile">
-                    <span class="home-app-icon"><component :is="shortcut.icon" aria-hidden="true" /></span>
-                    <span class="home-app-copy"><b>{{ shortcut.label }}</b><small>{{ shortcut.detail }}</small></span>
-                    <ChevronRight class="home-app-arrow" aria-hidden="true" />
-                </router-link>
-            </div>
-            <button type="button" class="home-apps-more" @click="showAllApps = true" aria-haspopup="dialog">
-                <span>Tampilkan semua menu</span><ChevronDown aria-hidden="true" />
-            </button>
-        </section>
-
-        <Transition name="mobile-sheet">
-            <div v-if="showAllApps" v-dialog="() => (showAllApps = false)" class="dialog-backdrop menu-backdrop home-apps-backdrop" @click.self="showAllApps = false">
-                <section class="menu-panel home-apps-sheet" role="dialog" aria-modal="true" aria-labelledby="all-apps-title">
-                    <div class="sheet-handle" aria-hidden="true"></div>
-                    <div class="home-apps-sheet-head">
-                        <div><span class="home-overline">LEDGER</span><h2 id="all-apps-title">Semua menu</h2><p>Pilih fitur yang ingin kamu buka.</p></div>
-                        <button type="button" class="icon-button" @click="showAllApps = false" aria-label="Tutup semua menu"><X class="w-5 h-5" /></button>
-                    </div>
-                    <div class="home-app-grid home-apps-sheet-grid">
-                        <router-link v-for="shortcut in dashboardShortcuts" :key="shortcut.path" :to="shortcut.path" class="home-app-tile">
-                            <span class="home-app-icon"><component :is="shortcut.icon" aria-hidden="true" /></span>
-                            <span class="home-app-copy"><b>{{ shortcut.label }}</b><small>{{ shortcut.detail }}</small></span>
-                            <ChevronRight class="home-app-arrow" aria-hidden="true" />
-                        </router-link>
+                    <div class="home-wallets">
+                        <div class="home-wallets-head hidden lg:flex">
+                            <h2 class="card-title">Dompet kamu <span class="home-sub font-body">geser buat lihat semua</span></h2>
+                            <div v-if="wallets.length > 1" class="flex gap-1.5">
+                                <button type="button" class="icon-btn is-sm" aria-label="Dompet sebelumnya" @click="scrollWallets(-1)"><ChevronLeft aria-hidden="true" /></button>
+                                <button type="button" class="icon-btn is-sm is-accent" aria-label="Dompet berikutnya" @click="scrollWallets(1)"><ChevronRight aria-hidden="true" /></button>
+                            </div>
+                        </div>
+                        <div v-if="accountStore.isLoading && !wallets.length" class="wallet-scroller" aria-hidden="true">
+                            <div class="wallet-slide skeleton-block" style="border-radius: 26px" />
+                            <div class="wallet-slide skeleton-block" style="border-radius: 26px" />
+                        </div>
+                        <div v-else-if="!wallets.length" class="wallet-empty">
+                            <b>Belum ada dompet</b>
+                            <span>Tambah rekening, e-wallet, atau uang tunai biar saldonya kelihatan di sini.</span>
+                            <router-link to="/accounts" class="btn btn-primary btn-sm"><Plus aria-hidden="true" />Tambah dompet</router-link>
+                        </div>
+                        <template v-else>
+                            <div
+                                ref="scroller"
+                                class="wallet-scroller"
+                                tabindex="0"
+                                role="region"
+                                aria-roledescription="carousel"
+                                aria-label="Kartu dompet. Geser atau pakai tombol panah."
+                                @scroll.passive="onWalletScroll"
+                            >
+                                <WalletCard
+                                    v-for="(wallet, index) in wallets"
+                                    :key="wallet.key"
+                                    class="wallet-slide"
+                                    :type="wallet.type"
+                                    :type-label="wallet.typeLabel"
+                                    :name="wallet.name"
+                                    :value="wallet.value"
+                                    :note="wallet.note"
+                                    :position="`${index + 1}/${wallets.length}`"
+                                    :masked="masked"
+                                    :wallet-style="wallet.style"
+                                    :aria-label="`${index + 1} dari ${wallets.length}: ${wallet.name}`"
+                                />
+                            </div>
+                            <div v-if="wallets.length > 1" class="wallet-dots" role="tablist" aria-label="Pilih dompet">
+                                <button
+                                    v-for="(wallet, index) in wallets"
+                                    :key="wallet.key"
+                                    type="button"
+                                    role="tab"
+                                    :aria-selected="index === activeWallet"
+                                    :aria-label="wallet.name"
+                                    @click="goToWallet(index)"
+                                />
+                            </div>
+                        </template>
                     </div>
                 </section>
-            </div>
-        </Transition>
 
-        <section class="home-cashflow-section">
-            <article ref="chartPanel" class="home-cashflow">
-                <div class="home-section-head"><div><span class="home-overline">ENAM BULAN TERAKHIR</span><h2>Arus kas</h2><p>Pemasukan dan pengeluaran tercatat</p></div><router-link to="/report" aria-label="Buka laporan arus kas"><ArrowUpRight /></router-link></div>
-                <div class="home-chart-legend"><span><i class="income-dot" />Masuk</span><span><i class="expense-dot" />Keluar</span></div>
-                <div v-if="isLoadingCashFlow" class="home-chart-loading" role="status" aria-label="Memuat arus kas">
-                    <div class="cashflow-skeleton-bars"><i v-for="i in 6" :key="i" class="skeleton-block" :style="{ height: `${24 + i * 11}%` }" /></div>
-                    <div class="cashflow-skeleton-labels"><i v-for="i in 6" :key="i" class="skeleton-block skeleton-line" /></div>
+                <ChatInput v-model="chat" class="lg:hidden" @submit="sendChat" />
+
+                <OnboardingChecklist />
+
+                <!-- Email review -->
+                <section v-if="(email?.connections || []).length && emailCount > 0" class="card home-email" aria-labelledby="email-review-title">
+                    <div class="card-head">
+                        <h2 id="email-review-title" class="card-title flex items-center gap-2"><Mail class="h-4 w-4 text-accent-ink" aria-hidden="true" />Dari email bank</h2>
+                        <span class="badge badge-accent" role="status">{{ emailCount }} nunggu dicek</span>
+                    </div>
+                    <ul class="list">
+                        <li v-for="item in emailItems" :key="item.id" class="list-row">
+                            <span class="cat-badge is-sm" :style="categoryStyle('#536F83')"><Mail aria-hidden="true" /></span>
+                            <span class="list-row-main">
+                                <span class="list-row-title">{{ item.counterparty_name || bankLabel(item.bank_code) }}</span>
+                                <span class="list-row-meta">{{ bankLabel(item.bank_code) }}<template v-if="item.account_name"> · {{ item.account_name }}</template><template v-if="item.date"> · {{ shortDate(item.date) }}</template></span>
+                            </span>
+                            <span class="list-row-amount">{{ item.amount ? money(item.amount) : "—" }}</span>
+                            <button
+                                v-if="item.quick_confirmable"
+                                type="button"
+                                class="btn btn-secondary btn-sm"
+                                :disabled="confirmingId !== null"
+                                :aria-label="`Catat transaksi dari ${item.counterparty_name || bankLabel(item.bank_code)}`"
+                                @click="confirmEmail(item)"
+                            >
+                                <LoaderCircle v-if="confirmingId === item.id" class="animate-spin" aria-hidden="true" /><Check v-else aria-hidden="true" />Catat
+                            </button>
+                        </li>
+                    </ul>
+                    <router-link to="/settings/email" class="link mt-2">Cek semuanya <ChevronRight aria-hidden="true" /></router-link>
+                </section>
+
+                <div class="home-grid">
+                    <!-- This month + chart -->
+                    <section class="card card-lg home-month" aria-labelledby="month-title">
+                        <div class="card-head">
+                            <div>
+                                <h2 id="month-title" class="card-title">{{ monthName }} kamu</h2>
+                                <p class="card-sub hidden lg:block">
+                                    {{ monthName }} ini kamu {{ savingsPositive ? "hemat" : "tekor" }}
+                                    <b :class="savingsPositive ? 'text-pos' : 'text-neg'">{{ savingsPositive ? "+" : "−" }}{{ money(savings.replace("-", "")) }}</b>
+                                </p>
+                            </div>
+                            <span class="card-sub">tinggal {{ daysLeft }} hari lagi</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="stat"><span class="stat-label">Uang masuk</span><b class="stat-value text-pos"><AnimatedMoney :value="month.income" :masked="masked" /></b></div>
+                            <div class="stat"><span class="stat-label">Uang keluar</span><b class="stat-value"><AnimatedMoney :value="month.expense" :masked="masked" /></b></div>
+                        </div>
+                        <p v-if="budgets.length" class="card-sub mt-3">
+                            Jatah belanja masih <b class="text-ink">{{ money(budgetLeft) }}</b>{{ totalBudgetPercentage < 80 ? ", aman kok" : totalBudgetPercentage < 100 ? ", mulai mepet nih" : ", udah kelewat" }}
+                        </p>
+                        <div class="home-chart">
+                            <div class="home-chart-legend" aria-hidden="true"><span><i class="is-in" />Masuk</span><span><i class="is-out" />Keluar</span></div>
+                            <div v-if="loadingFlow" class="home-chart-skeleton" role="status" aria-label="Memuat arus kas"><i v-for="i in 6" :key="i" class="skeleton-block" :style="{ height: `${30 + i * 9}%` }" /></div>
+                            <VueApexCharts v-else-if="hasFlow" type="line" height="190" :options="chartOptions" :series="chartSeries" />
+                            <p v-else class="home-chart-empty">Grafiknya muncul setelah kamu catat beberapa transaksi.</p>
+                            <ul v-if="hasFlow" class="sr-only" aria-label="Arus kas per bulan">
+                                <li v-for="row in flow" :key="row.month">{{ row.label }}: masuk {{ money(row.income) }}, keluar {{ money(row.expense) }}</li>
+                            </ul>
+                        </div>
+                    </section>
+
+                    <!-- Budgets -->
+                    <section class="card card-lg home-budgets" aria-labelledby="budget-title">
+                        <div class="card-head">
+                            <h2 id="budget-title" class="card-title">Jatah belanja</h2>
+                            <span v-if="budgets.length" class="card-sub">baru kepakai {{ Math.round(totalBudgetPercentage) }}%</span>
+                        </div>
+                        <div v-if="loadingBudgets" class="flex flex-col gap-4"><i v-for="i in 3" :key="i" class="skeleton-block skeleton-line" style="height: 26px" /></div>
+                        <EmptyState v-else-if="!budgetRows.length" compact title="Belum ada jatah belanja" text="Kasih batas per kategori biar tahu kapan harus ngerem.">
+                            <router-link to="/budget" class="btn btn-secondary btn-sm">Atur jatah</router-link>
+                        </EmptyState>
+                        <ul v-else class="flex flex-col gap-4">
+                            <li v-for="row in budgetRows" :key="row.id" class="cat-tone" :style="categoryStyle(row.color)">
+                                <div class="mb-1.5 flex justify-between gap-2 text-[13px]">
+                                    <span class="flex min-w-0 items-center gap-2"><i class="dot" aria-hidden="true" /><span class="truncate">{{ row.name }}</span></span>
+                                    <span class="shrink-0 text-muted">{{ compareDecimal(row.left, "0.00") > 0 ? `sisa ${money(row.left)}` : "habis" }}</span>
+                                </div>
+                                <div class="meter" :class="row.state" role="progressbar" :aria-valuenow="row.percent" aria-valuemin="0" aria-valuemax="100" :aria-label="`${row.name} terpakai ${row.percent}%`">
+                                    <i :style="{ transform: `scaleX(${row.percent / 100})` }" />
+                                </div>
+                            </li>
+                        </ul>
+                        <router-link v-if="budgetRows.length" to="/budget" class="link mt-auto pt-3">Lihat semua jatah <ChevronRight aria-hidden="true" /></router-link>
+                    </section>
                 </div>
-                <VueApexCharts v-else-if="chartVisible && hasCashFlowData" type="area" height="270" :options="cashFlowChartOptions" :series="cashFlowSeries" />
-                <div v-else-if="!isLoadingCashFlow && !hasCashFlowData" class="home-chart-empty"><span>Arus kas belum terbentuk</span><p>Catat pemasukan atau pengeluaran untuk melihat perubahan dari bulan ke bulan.</p><router-link to="/transactions/create">Catat transaksi <ArrowUpRight /></router-link></div>
-                <ul v-if="hasCashFlowData" class="sr-only" aria-label="Nilai arus kas per bulan"><li v-for="(month, index) in cashFlowMonths" :key="month.monthStr">{{ month.label }}: pemasukan {{ balanceVisible ? formatRupiah(cashFlowIncome[index]) : 'disembunyikan' }}, pengeluaran {{ balanceVisible ? formatRupiah(cashFlowExpense[index]) : 'disembunyikan' }}.</li></ul>
-                <div v-else class="home-chart-placeholder" aria-hidden="true" />
-            </article>
-        </section>
+
+                <!-- Recent -->
+                <section class="card card-lg home-recent" aria-labelledby="recent-title">
+                    <div class="card-head mb-1">
+                        <h2 id="recent-title" class="card-title">Barusan</h2>
+                        <router-link to="/transactions" class="link">Lihat semua</router-link>
+                    </div>
+                    <div v-if="loadingRecent" role="status" aria-label="Memuat transaksi">
+                        <div v-for="i in 3" :key="i" class="skeleton-row">
+                            <i class="skeleton-block skeleton-dot" /><span class="skeleton-copy"><i class="skeleton-block skeleton-line" style="width: 55%" /><i class="skeleton-block skeleton-line" style="width: 35%; height: 8px" /></span>
+                        </div>
+                    </div>
+                    <EmptyState v-else-if="!recent.length" compact title="Belum ada catatan" text="Mulai dari yang kecil, kopi pagi juga dihitung.">
+                        <router-link to="/transactions/create" class="btn btn-primary btn-sm"><Plus aria-hidden="true" />Catat yang pertama</router-link>
+                    </EmptyState>
+                    <ul v-else class="list stagger">
+                        <li v-for="tx in recent" :key="tx.id">
+                            <router-link :to="tx.is_locked ? '/transactions' : `/transactions/${tx.id}/edit`" class="list-row home-tx">
+                                <span class="cat-badge" :style="categoryStyle(tx.type === 'transfer' ? '#536F83' : tx.category?.color)">{{ tx.type === "transfer" ? "⇄" : initials(tx.category?.name || txTitle(tx)) }}</span>
+                                <span class="list-row-main">
+                                    <span class="list-row-title">{{ txTitle(tx) }}</span>
+                                    <span class="list-row-meta">{{ txMeta(tx) }}</span>
+                                </span>
+                                <span class="home-tx-cat hidden xl:block">{{ tx.type === "transfer" ? "Pindah dompet" : tx.category?.name || "—" }}</span>
+                                <span class="home-tx-acc hidden xl:block">{{ tx.account?.name }}</span>
+                                <span class="list-row-amount" :class="{ 'money-pos': tx.type === 'income' }">{{ txAmount(tx) }}</span>
+                            </router-link>
+                        </li>
+                    </ul>
+                </section>
+
+                <!-- Goal + investments -->
+                <div class="home-grid is-even">
+                    <router-link to="/goals" class="card card-link home-goal">
+                        <div class="card-head"><h2 class="card-title">Target utama</h2><ChevronRight class="h-4 w-4 text-muted" aria-hidden="true" /></div>
+                        <i v-if="loadingGoal" class="skeleton-block skeleton-line" style="height: 40px" />
+                        <template v-else-if="goal">
+                            <b class="block truncate text-[15px]">{{ goal.name }}</b>
+                            <span class="card-sub">{{ money(goal.current_amount) }} dari {{ money(goal.target_amount) }}</span>
+                            <div class="meter is-lg mt-3" role="progressbar" :aria-valuenow="goalPercent" aria-valuemin="0" aria-valuemax="100" :aria-label="`${goalPercent}% tercapai`">
+                                <i :style="{ transform: `scaleX(${goalPercent / 100})` }" />
+                            </div>
+                            <span class="card-sub mt-2 block">{{ goalPercent }}% tercapai · kurang {{ money(goalLeft) }}</span>
+                        </template>
+                        <span v-else class="card-sub">Mau nabung buat apa? Bikin target pertamamu.</span>
+                    </router-link>
+                    <router-link to="/investasi" class="card card-link home-invest">
+                        <div class="card-head"><h2 class="card-title">Investasi</h2><ChevronRight class="h-4 w-4 text-muted" aria-hidden="true" /></div>
+                        <b class="stat-value"><AnimatedMoney :value="investmentTotal" :masked="masked" /></b>
+                        <span class="card-sub">
+                            <template v-if="compareDecimal(netWorth?.investment_in_transit || '0', '0.00') > 0">{{ money(netWorth.investment_in_transit) }} masih diproses</template>
+                            <template v-else>Emas, reksa dana, dan lainnya</template>
+                        </span>
+                    </router-link>
+                </div>
+            </div>
+
+            <aside v-if="wide" class="home-aside" aria-label="Catat cepat">
+                <TransactionComposer variant="panel" />
+            </aside>
+        </div>
     </div>
 </template>
