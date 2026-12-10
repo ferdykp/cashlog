@@ -1,115 +1,143 @@
 @extends('layouts.public')
 
-@section('title', 'Ledger | Keuangan pribadi, lebih terarah')
+@section('title', 'Ledger | Catat uang semudah ngechat')
 
 @section('content')
 <main>
     <section class="hero">
         <div class="container hero-layout">
             <div class="hero-copy">
-                <span class="eyebrow">Ruang untuk keuangan Anda</span>
-                <h1>Keuangan lebih jelas, langkah terasa tenang.</h1>
-                <p>Catat transaksi, pantau arus kas, dan susun rencana keuangan dalam satu tempat yang mudah dipahami.</p>
+                <span class="pill"><i aria-hidden="true"></i>Catatan keuangan pribadi</span>
+                <h1>Catat uang semudah <em>ngechat.</em></h1>
+                <p>Ketik "kopi 28rb pakai gopay", geser, beres. Semua dompet, jatah belanja, sampai target nabung kelihatan di satu tempat.</p>
                 <div class="actions">
-                    <a class="button button-primary" href="/register">Mulai gunakan Ledger</a>
-                    <a class="button button-secondary" href="/login">Masuk ke akun</a>
+                    <a class="button button-primary" href="/register">
+                        Bikin akun
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </a>
+                    <a class="button button-secondary" href="/login">Udah punya akun? Masuk</a>
                 </div>
-                <div class="hero-note">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M12 3 5 6v5c0 4.4 2.9 8.1 7 9.4 4.1-1.3 7-5 7-9.4V6l-7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-                        <path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    Catatan keuangan Anda, tertata dalam satu ruang pribadi.
-                </div>
+                <p class="hero-note">Bisa dipasang di HP kayak aplikasi biasa.</p>
             </div>
 
-            <div class="preview-wrap" role="group" aria-label="Pratinjau ringkasan keuangan Ledger">
-                <div class="preview-card">
-                    <div class="preview-top">
-                        <div>
-                            <p class="preview-title">Ringkasan keuangan</p>
-                            <p class="preview-caption">Gambaran bulanan Anda</p>
-                        </div>
-                        <span class="preview-period">Bulan ini</span>
-                    </div>
-                    <div class="preview-body">
-                        <span class="preview-balance-label">Saldo bersih</span>
-                        <strong class="preview-balance">Rp 3.250.000</strong>
-                        <span class="preview-change">
-                            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3 10 4-4 3 3 3-4M10 5h3v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                            Arus kas terpantau
-                        </span>
-                        <svg class="preview-chart" viewBox="0 0 430 112" role="img" aria-label="Grafik ilustrasi arus kas yang stabil">
-                            <defs>
-                                <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#87c8b1" stop-opacity=".32"/><stop offset="1" stop-color="#87c8b1" stop-opacity="0"/></linearGradient>
-                            </defs>
-                            <path d="M0 91H430M0 57H430M0 23H430" stroke="#e9efea" stroke-width="1" stroke-dasharray="3 5"/>
-                            <path d="M0 79C30 76 42 82 68 68S110 71 138 55 180 63 207 46 254 53 282 39 321 49 349 30 389 39 430 15V112H0Z" fill="url(#areaFill)"/>
-                            <path d="M0 79C30 76 42 82 68 68S110 71 138 55 180 63 207 46 254 53 282 39 321 49 349 30 389 39 430 15" fill="none" stroke="#08796d" stroke-width="3" stroke-linecap="round"/>
-                            <circle cx="430" cy="15" r="4.5" fill="#08796d" stroke="#fff" stroke-width="2"/>
-                        </svg>
-                        <div class="preview-metrics">
-                            <div class="preview-metric">
-                                <span class="preview-metric-label"><span class="metric-dot"></span>Pemasukan</span>
-                                <strong>Rp 8.400.000</strong>
-                            </div>
-                            <div class="preview-metric">
-                                <span class="preview-metric-label"><span class="metric-dot expense"></span>Pengeluaran</span>
-                                <strong>Rp 5.150.000</strong>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="preview-foot">Ilustrasi tampilan ringkasan Ledger</div>
+            <div class="phone" role="img" aria-label="Contoh tampilan Ledger: Total hartamu Rp 37.858.200, kartu dompet BCA dan GoPay, lalu chat kopi 28rb pakai gopay yang langsung dicatat.">
+                <div class="phone-head" aria-hidden="true">
+                    <span class="avatar">R</span>
+                    <div><small>Selamat pagi</small><b>Hai, Raka!</b></div>
+                </div>
+                <div aria-hidden="true">
+                    <span class="total-label">Total hartamu</span>
+                    <b class="total money">Rp 37.858.200</b>
+                    <span class="badge">+Rp 2,4 jt bulan ini</span>
+                </div>
+                <div class="wallets" aria-hidden="true">
+                    <div class="wallet green"><small>Bank</small><div><span>BCA Utama</span><b class="money">Rp 26.785.100</b></div></div>
+                    <div class="wallet blue"><small>E-wallet</small><div><span>GoPay</span><b class="money">Rp 334.000</b></div></div>
+                </div>
+                <div class="chat" aria-hidden="true">
+                    <span class="bubble-me">
+                        <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                        kopi 28rb pakai gopay
+                    </span>
+                    <span class="bubble-app">Oke, aku catat: Rp 28.000 · Makan &amp; minum · GoPay</span>
+                </div>
+                <div class="swipe" aria-hidden="true">
+                    <i><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
+                    Geser buat simpan
                 </div>
             </div>
         </div>
     </section>
 
-    <section class="features" aria-labelledby="features-title">
+    <section class="section" aria-labelledby="how-title">
         <div class="container">
-            <div class="section-intro">
-                <div>
-                    <p class="section-kicker">Semua yang penting, dalam satu tempat</p>
-                    <h2 id="features-title">Pahami kebiasaan. Rencanakan tujuan.</h2>
-                </div>
-                <p>Catatan harian menjadi lebih berguna saat Anda bisa melihat gambaran besarnya.</p>
+            <div class="section-head">
+                <p class="kicker">Cara kerjanya</p>
+                <h2 id="how-title">Tiga langkah, gak pakai ribet.</h2>
             </div>
-            <div class="feature-grid">
-                <article class="feature">
-                    <span class="feature-icon" aria-hidden="true">
-                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 5v14h16M8 15l3-3 3 2 5-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </span>
-                    <h3>Catat setiap transaksi</h3>
-                    <p>Kelompokkan pemasukan dan pengeluaran berdasarkan akun serta kategori.</p>
+            <div class="steps">
+                <article class="step">
+                    <span class="step-num" aria-hidden="true">1</span>
+                    <h3>Ketik kayak ngechat</h3>
+                    <p>Tulis aja <code>makan siang 35rb</code> atau <code>gaji 8jt masuk bca</code>. Nominal, kategori, dan dompetnya aku isiin.</p>
                 </article>
-                <article class="feature">
-                    <span class="feature-icon" aria-hidden="true">
-                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8 12h3m-3 4h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-                    </span>
-                    <h3>Atur anggaran dan tagihan</h3>
-                    <p>Lihat batas pengeluaran dan jadwal tagihan supaya rencana tetap terjaga.</p>
+                <article class="step">
+                    <span class="step-num" aria-hidden="true">2</span>
+                    <h3>Cek, lalu geser</h3>
+                    <p>Semua masih bisa kamu ubah. Kalau sudah pas, geser buat simpan dan saldonya langsung ikut berubah.</p>
                 </article>
-                <article class="feature">
-                    <span class="feature-icon" aria-hidden="true">
-                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M12 3v18m6-13.5c0-1.4-1.8-2.5-4-2.5H10c-2.2 0-4 1.2-4 2.7S7.8 10.5 10 10.5h4c2.2 0 4 1.2 4 2.7S16.2 16 14 16h-4c-2.2 0-4-1.1-4-2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </span>
-                    <h3>Bangun tujuan finansial</h3>
-                    <p>Pantau target menabung, aset, dan progres yang ingin Anda capai.</p>
+                <article class="step">
+                    <span class="step-num" aria-hidden="true">3</span>
+                    <h3>Lihat polanya</h3>
+                    <p>Total hartamu, sisa jatah belanja, dan ke mana uangmu pergi tiap bulan, semua kelihatan jelas.</p>
                 </article>
             </div>
+        </div>
+    </section>
 
-            <aside class="privacy-callout" aria-label="Informasi privasi">
-                <div class="privacy-copy">
-                    <span class="privacy-mark" aria-hidden="true">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v5c0 4.4 2.9 8.1 7 9.4 4.1-1.3 7-5 7-9.4V6l-7-3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </span>
+    <section class="section" aria-labelledby="features-title">
+        <div class="container">
+            <div class="section-head">
+                <p class="kicker">Semua yang kamu butuh</p>
+                <h2 id="features-title">Dari jajan harian sampai rencana besar.</h2>
+            </div>
+            <div class="features">
+                <article class="feature">
+                    <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="13" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M16 12.5h2M3 10h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+                    <h3>Semua dompet</h3>
+                    <p>Rekening bank, e-wallet, uang tunai, sampai kartu kredit lengkap dengan sisa limitnya.</p>
+                </article>
+                <article class="feature">
+                    <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3a9 9 0 1 0 9 9h-9V3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15V3.5z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+                    <h3>Jatah belanja</h3>
+                    <p>Kasih batas per kategori. Nanti dikasih tahu kalau sudah hampir habis, biar sempat ngerem.</p>
+                </article>
+                <article class="feature">
+                    <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></span>
+                    <h3>Target nabung</h3>
+                    <p>Liburan, gadget, atau dana darurat. Rincian kebutuhannya dicatat, progresnya kelihatan.</p>
+                </article>
+                <article class="feature">
+                    <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8h6M9 12h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+                    <h3>Tagihan rutin</h3>
+                    <p>Internet, listrik, langganan. Tanggal jatuh temponya diingetin, bisa juga dibayar otomatis dari saldo.</p>
+                </article>
+                <article class="feature">
+                    <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17l5-5 4 3 7-8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 7h5v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+                    <h3>Investasi</h3>
+                    <p>Emas, reksa dana pasar uang, dan deposito. Nilainya ikut dihitung di total hartamu.</p>
+                </article>
+                <article class="feature">
+                    <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+                    <h3>WhatsApp, struk, dan email bank</h3>
+                    <p>Catat lewat chat WhatsApp, foto struk, atau tarik notifikasi transaksi dari Gmail. Semua dicek dulu sebelum disimpan.</p>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    <section class="section" aria-label="Privasi">
+        <div class="container">
+            <aside class="callout">
+                <div class="callout-copy">
+                    <span class="feature-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 5 6v5c0 4.4 2.9 8.1 7 9.4 4.1-1.3 7-5 7-9.4V6l-7-3Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                     <div>
-                        <h3>Privasi Anda tetap penting</h3>
-                        <p>Pelajari data yang digunakan Ledger dan bagaimana data tersebut dikelola.</p>
+                        <h3>Datamu tetap punyamu</h3>
+                        <p>Ledger gak menjual data pribadi atau data keuanganmu. Baca kebijakan privasinya buat tahu data apa saja yang diproses dan kenapa.</p>
                     </div>
                 </div>
                 <a class="button button-secondary" href="{{ route('privacy-policy') }}">Baca kebijakan privasi</a>
             </aside>
+        </div>
+    </section>
+
+    <section class="section" aria-labelledby="cta-title">
+        <div class="container">
+            <div class="cta">
+                <h2 id="cta-title">Mulai dari yang kecil, <em>kopi pagi juga dihitung.</em></h2>
+                <p>Bikin akun, tambah dompet pertamamu, lalu catat transaksi pertama. Cuma butuh satu menit.</p>
+                <a class="button button-primary" href="/register">Bikin akun sekarang</a>
+            </div>
         </div>
     </section>
 </main>
