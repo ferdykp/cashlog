@@ -19,8 +19,9 @@ class BillController extends Controller
             'name' => 'required|string|max:120',
             'kind' => 'sometimes|in:regular,installment,paylater',
             'provider' => 'nullable|string|max:80',
-            'installment_count' => 'nullable|required_if:kind,installment,paylater|integer|min:1|max:600',
-            'installments_paid' => 'nullable|integer|min:0|lte:installment_count',
+            // Kolom cicilan cuma divalidasi untuk cicilan/paylater; tagihan biasa mengabaikannya.
+            'installment_count' => 'exclude_unless:kind,installment,paylater|required|integer|min:1|max:600',
+            'installments_paid' => 'exclude_unless:kind,installment,paylater|nullable|integer|min:0|lte:installment_count',
             'amount' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
             'due_date' => 'required|date_format:Y-m-d',
             'frequency' => 'required|in:once,weekly,monthly,yearly',
@@ -36,6 +37,18 @@ class BillController extends Controller
                     ->where('is_archived', false)
                     ->whereIn('type', ['cash', 'bank', 'ewallet'])),
             ],
+        ];
+    }
+
+    private function messages(): array
+    {
+        return [
+            'installment_count.required' => 'Isi jumlah cicilannya dulu ya, misal 12 kali.',
+            'installment_count.min' => 'Jumlah cicilan minimal 1 kali.',
+            'installment_count.max' => 'Jumlah cicilan maksimal 600 kali.',
+            'installments_paid.lte' => 'Cicilan yang udah dibayar gak bisa lebih banyak dari total cicilannya.',
+            'installments_paid.min' => 'Cicilan yang udah dibayar gak bisa minus.',
+            'auto_pay_account_id.required_if' => 'Pilih dompet buat potong saldo otomatis.',
         ];
     }
 
@@ -70,7 +83,7 @@ class BillController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate($this->rules($request));
+        $data = $request->validate($this->rules($request), $this->messages());
         $data['auto_pay_enabled'] = (bool) ($data['auto_pay_enabled'] ?? false);
         $data['auto_pay_account_id'] = $data['auto_pay_enabled'] ? ($data['auto_pay_account_id'] ?? null) : null;
         abort_if($data['auto_pay_enabled'] && ($data['status'] ?? 'active') === 'paid', 422, 'Tagihan otomatis tidak dapat langsung dibuat dengan status lunas.');
@@ -81,7 +94,7 @@ class BillController extends Controller
     public function update(Request $request, Bill $bill)
     {
         abort_unless($bill->user_id === $request->user()->id, 403);
-        $data = $request->validate($this->rules($request));
+        $data = $request->validate($this->rules($request), $this->messages());
         $autoEnabled = (bool) ($data['auto_pay_enabled'] ?? $bill->auto_pay_enabled);
         $status = $data['status'] ?? $bill->status;
         abort_if($autoEnabled && $status === 'paid', 422, 'Status lunas dicatat otomatis setelah saldo berhasil dipotong.');

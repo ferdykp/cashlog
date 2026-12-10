@@ -52,6 +52,36 @@ class InstallmentBillTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.installment_count', null)->assertJsonPath('data.remaining_debt', null);
     }
 
+    public function test_regular_auto_pay_bill_with_empty_installment_fields_saves(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $account = $user->accounts()->create(['name' => 'Seabank', 'type' => 'bank', 'balance' => '1489769.00']);
+
+        // Persis seperti form lama: installments_paid 0, installment_count kosong.
+        $this->postJson('/api/bills', [
+            'name' => 'Spotify', 'kind' => 'regular', 'amount' => '17500', 'due_date' => '2026-12-10', 'frequency' => 'monthly',
+            'category' => 'Spotify', 'note' => 'Spotify', 'reminder_enabled' => true, 'auto_pay_enabled' => true,
+            'auto_pay_account_id' => $account->id, 'installment_count' => null, 'installments_paid' => 0,
+        ])->assertCreated()->assertJsonPath('data.installment_count', null);
+
+        // Tanpa kolom cicilan sama sekali (form baru).
+        $this->postJson('/api/bills', [
+            'name' => 'Netflix', 'kind' => 'regular', 'amount' => '54000', 'due_date' => '2026-12-12', 'frequency' => 'monthly',
+        ])->assertCreated();
+    }
+
+    public function test_installment_errors_are_in_indonesian(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $base = ['name' => 'Cicilan HP', 'kind' => 'paylater', 'amount' => '500000', 'due_date' => '2026-12-05', 'frequency' => 'monthly'];
+
+        $this->postJson('/api/bills', $base)->assertUnprocessable()
+            ->assertJsonPath('errors.installment_count.0', 'Isi jumlah cicilannya dulu ya, misal 12 kali.');
+        $this->postJson('/api/bills', $base + ['installment_count' => 3, 'installments_paid' => 5])->assertUnprocessable()
+            ->assertJsonPath('errors.installments_paid.0', 'Cicilan yang udah dibayar gak bisa lebih banyak dari total cicilannya.');
+    }
+
     public function test_auto_pay_stops_after_the_last_installment(): void
     {
         $user = User::factory()->create();

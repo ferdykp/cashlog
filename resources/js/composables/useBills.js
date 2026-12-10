@@ -114,8 +114,9 @@ export function useBills() {
         };
         if (!payload.auto_pay_enabled) payload.auto_pay_account_id = null;
         if (payload.kind === "regular") {
-            payload.installment_count = null;
-            payload.installments_paid = 0;
+            // Tagihan biasa gak punya tenor: jangan kirim kolom cicilan sama sekali.
+            delete payload.installment_count;
+            delete payload.installments_paid;
         } else {
             payload.installment_count = Number(payload.installment_count) || null;
             payload.installments_paid = Number(payload.installments_paid) || 0;
