@@ -12,6 +12,7 @@ use App\Models\GoalAssetAllocation;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\DecimalMath;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -120,6 +121,7 @@ class AssetService
                 'storage_type' => $asset->type === 'gold' ? ($data['storage_type'] ?? $asset->storage_type) : null,
                 'start_date' => $data['start_date'] ?? $asset->start_date,
                 'maturity_date' => $data['maturity_date'] ?? $asset->maturity_date,
+                'annual_yield' => $asset->type === 'rdpu' ? ($data['annual_yield'] ?? null) : null,
             ]);
 
             return $asset->fresh();
@@ -398,6 +400,10 @@ class AssetService
                 $unit = 'IDR/unit';
             } else {
                 $unit = 'IDR/gram';
+                // Harga yang diisi sendiri menang: berhenti mengikuti harga emas otomatis.
+                if ($asset->auto_price) {
+                    $asset->update(['auto_price' => false]);
+                }
             }
 
             return $asset->prices()->create([
@@ -725,11 +731,33 @@ class AssetService
             'estimated_value' => $value, 'allocated_value' => $allocationValue, 'unrealized_profit_loss' => $unrealized,
             'realized_profit_loss' => $basisKnown ? $realized : null,
             'total_profit_loss' => $basisKnown && $unrealized !== null ? DecimalMath::add($unrealized, $realized) : null,
+            'auto_price' => $asset->type === 'gold' ? (bool) ($asset->auto_price ?? true) : null,
+            'annual_yield' => $asset->annual_yield !== null ? (string) $asset->annual_yield : null,
+            'projected_value' => $this->projectedValue($asset, $value, $price?->captured_at),
             'valuation_stale' => $price ? $price->captured_at->lt(now()->subDays(30)) : null,
             'allocation_deficit' => DecimalMath::compare($free, '0.00000000', 8) < 0 ? bcmul($free, '-1', 8) : '0.00000000',
             'transactions' => $includeDetails ? $asset->transactions->sortByDesc('transaction_date')->values() : [],
             'audit_history' => $includeDetails ? $asset->auditHistory : [],
         ];
+    }
+
+    /**
+     * Estimasi nilai RDPU hari ini dari nilai terakhir yang dicatat dan perkiraan imbal hasil
+     * tahunan (bunga sederhana harian). Hanya tampilan; kekayaan bersih tetap memakai nilai tercatat.
+     */
+    private function projectedValue(Asset $asset, ?string $value, $valuedAt): ?string
+    {
+        if ($asset->type !== 'rdpu' || $value === null || $asset->annual_yield === null || (float) $asset->annual_yield <= 0) {
+            return null;
+        }
+        $since = $valuedAt ?? $asset->transactions->max('transaction_date') ?? $asset->created_at;
+        $days = max(0, (int) Carbon::parse($since)->startOfDay()->diffInDays(now()->startOfDay()));
+        if ($days === 0) {
+            return $value;
+        }
+        $growth = DecimalMath::divide(DecimalMath::multiply((string) $asset->annual_yield, (string) $days, 8), '36500', 10);
+
+        return DecimalMath::add($value, DecimalMath::multiply($value, $growth, 10));
     }
 
     private function settleSale(User $user, Asset $asset, AssetTransaction $sale, Account $account, string $amount, string $fees): void

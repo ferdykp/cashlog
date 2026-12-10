@@ -7,7 +7,7 @@ import { isActivePath } from "@/lib/navigation";
 const tabs = [
     { name: "Anggaran", path: "/budget" },
     { name: "Target", path: "/goals" },
-    { name: "Investasi", path: "/investasi" },
+    { name: "Aset", path: "/aset" },
     { name: "Tagihan", path: "/bills" },
 ];
 const route = useRoute();

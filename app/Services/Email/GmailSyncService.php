@@ -207,7 +207,7 @@ class GmailSyncService
             || ! $parsed['type']
             || $parsed['method'] === 'transfer'
             || $parsed['method'] === 'unknown');
-        $ai = $needsAi ? $this->aiParser->parse($this->parser->extractText($message)) : null;
+        $ai = $needsAi ? $this->aiParser->parse($this->parser->extractText($message), $connection->user_id) : null;
         $aiConfidence = (float) ($ai['confidence'] ?? 0);
         $direction = $parsed['direction'];
         $method = $parsed['method'];
@@ -345,8 +345,8 @@ class GmailSyncService
         $message = $this->gmail->request($connection, 'GET', 'messages/'.rawurlencode($import->gmail_message_id), ['format' => 'full']);
         $parsed = $this->parser->parse($message);
         abort_unless($parsed, 422, 'Email ini tidak lagi dikenali sebagai notifikasi transaksi.');
-        $ai = $this->aiParser->parse($this->parser->extractText($message));
-        abort_unless($ai, 503, 'Gemini belum aktif atau tidak dapat menganalisis email ini.');
+        $ai = $this->aiParser->parse($this->parser->extractText($message), $connection->user_id);
+        abort_unless($ai, 503, 'Gemini belum aktif, jatah analisis harian kamu habis, atau email ini tidak bisa dianalisis.');
 
         $confidence = (float) ($ai['confidence'] ?? 0);
         $aiDirection = $confidence >= 0.75 ? ($ai['direction'] ?? 'unknown') : 'unknown';

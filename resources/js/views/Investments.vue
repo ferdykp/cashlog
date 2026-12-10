@@ -1,5 +1,5 @@
 <script setup>
-// Investasi: split out of the old combined planning workspace.
+// Aset · mode lanjutan (dulu "Investasi"): tampilan lengkap di balik halaman Aset yang ringkas.
 import { formatQuantity, formatRupiah } from "@/utils/formatters";
 import { addDecimal, compareDecimal, divideDecimal, multiplyDecimal } from "@/utils/decimal";
 import { localDate } from "@/utils/dates";
@@ -121,7 +121,9 @@ const {
 
 <template>
     <main class="app-page financial-workspace">
-        <PageHeader title="Investasi" subtitle="Pantau nilai emas, reksa dana, dan aset lain. Naik turunnya kelihatan jelas." />
+        <PageHeader title="Aset · mode lanjutan" subtitle="Riwayat beli/jual lengkap, unit RDPU, dan alokasi ke target. Data lamamu semua ada di sini.">
+            <router-link to="/aset" class="btn btn-secondary">Balik ke tampilan ringkas</router-link>
+        </PageHeader>
 
         <div v-if="loading && !hasLoadedData" class="financial-workspace-loading" role="status" aria-label="Memuat investasi">
             <div class="grid gap-3 sm:grid-cols-3"><article v-for="i in 3" :key="i" class="card space-y-3"><i class="skeleton-block skeleton-line" style="width:48%;height:9px"/><i class="skeleton-block skeleton-line" style="width:72%;height:22px"/></article></div>

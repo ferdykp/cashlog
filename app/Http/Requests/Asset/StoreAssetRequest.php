@@ -22,6 +22,7 @@ class StoreAssetRequest extends FormRequest
             'storage_type' => ['nullable', Rule::in(['physical', 'digital'])],
             'start_date' => [Rule::requiredIf(fn () => $this->input('type') === 'deposit'), 'nullable', 'date'],
             'maturity_date' => [Rule::requiredIf(fn () => $this->input('type') === 'deposit'), 'nullable', 'date', 'after_or_equal:start_date'],
+            'annual_yield' => ['nullable', 'numeric', 'gte:0', 'lte:100'],
             'ownership_source' => ['nullable', Rule::in(['existing', 'new'])],
             'opening_mode' => ['nullable', Rule::in(['units', 'value_only'])],
             'initial_quantity' => [Rule::requiredIf(fn () => $this->input('ownership_source') === 'existing' && ($this->input('type') === 'gold' || ($this->input('type') === 'rdpu' && $this->input('opening_mode', 'units') === 'units'))), 'nullable', 'numeric', 'gt:0', 'decimal:0,8', 'max:999999999.99999999'],

@@ -17,6 +17,10 @@ class BillController extends Controller
     {
         return [
             'name' => 'required|string|max:120',
+            'kind' => 'sometimes|in:regular,installment,paylater',
+            'provider' => 'nullable|string|max:80',
+            'installment_count' => 'nullable|required_if:kind,installment,paylater|integer|min:1|max:600',
+            'installments_paid' => 'nullable|integer|min:0|lte:installment_count',
             'amount' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
             'due_date' => 'required|date_format:Y-m-d',
             'frequency' => 'required|in:once,weekly,monthly,yearly',
@@ -51,7 +55,12 @@ class BillController extends Controller
             ->whereHas('bill', fn ($query) => $query->where('auto_pay_enabled', true)->where('status', 'active'))
             ->distinct('bill_id')->count('bill_id');
 
+        $installments = $request->user()->bills()->where('status', 'active')->whereIn('kind', ['installment', 'paylater'])->whereNotNull('installment_count')->get();
+        $installmentDebt = $installments->reduce(fn ($carry, $bill) => bcadd($carry, (string) $bill->remaining_debt, 2), '0.00');
+
         return response()->json([...$page->toArray(), 'summary' => [
+            'installment_debt' => $installmentDebt,
+            'installment_count' => $installments->count(),
             'active_count' => (int) $summary->active_count,
             'monthly_total' => (float) $summary->monthly_total,
             'overdue_count' => $overdue,

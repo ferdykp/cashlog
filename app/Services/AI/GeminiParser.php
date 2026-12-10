@@ -16,6 +16,9 @@ class GeminiParser
         if (! config('services.devflow_ai.enabled') || ! $key || ! $endpoint) {
             return null;
         }
+        if (! app(AiQuota::class)->consume($user->id)) {
+            return null; // jatah Gemini harian habis: pakai parser biasa saja
+        }
         $context = [
             'accounts' => $user->accounts()->where('is_archived', false)->pluck('name')->all(),
             'categories' => $user->categories()->get(['name', 'type'])->toArray(),

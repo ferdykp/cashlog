@@ -35,6 +35,7 @@ const {
 } = useBills();
 
 const frequencyLabel = { once: "Sekali", weekly: "Mingguan", monthly: "Bulanan", yearly: "Tahunan" };
+const kindLabel = { regular: "Tagihan", installment: "Cicilan", paylater: "Paylater" };
 function daysUntil(value) {
     const due = new Date(`${String(value).slice(0, 10)}T00:00:00`);
     const today = new Date(`${localDate()}T00:00:00`);
@@ -77,6 +78,7 @@ function dueMonth(bill) {
                 <span v-else class="stat-value is-xl money">{{ formatRupiah(summary.monthly_total, 0) }}</span>
             </div>
             <div class="bills-hero-stats">
+                <div v-if="summary.installment_count" class="stat"><span class="stat-label">Sisa cicilan & paylater</span><span class="stat-value money">{{ formatRupiah(summary.installment_debt, 0) }}</span></div>
                 <div class="stat"><span class="stat-label">Tagihan aktif</span><span class="stat-value">{{ summary.active_count ?? 0 }}</span></div>
                 <div class="stat"><span class="stat-label">Lewat tempo</span><span class="stat-value" :class="{ 'text-neg': summary.overdue_count }">{{ summary.overdue_count ?? 0 }}</span></div>
             </div>
@@ -105,7 +107,9 @@ function dueMonth(bill) {
                             <span class="list-row-title">{{ b.name }}</span>
                             <span class="bill-meta">
                                 <span :class="['bill-due', dueTone(b)]">{{ dueText(b) }}</span>
-                                <span v-if="b.frequency !== 'once'" class="inline-flex items-center gap-1"><Repeat2 aria-hidden="true" />{{ frequencyLabel[b.frequency] || b.frequency }}</span>
+                                <span v-if="b.installment_count" class="badge badge-info">{{ kindLabel[b.kind] }}{{ b.provider ? ` · ${b.provider}` : "" }} · {{ b.installments_paid }}/{{ b.installment_count }}</span>
+                                <span v-if="b.installment_count && b.status !== 'paid'">sisa {{ formatRupiah(b.remaining_debt, 0) }}</span>
+                                <span v-else-if="b.frequency !== 'once'" class="inline-flex items-center gap-1"><Repeat2 aria-hidden="true" />{{ frequencyLabel[b.frequency] || b.frequency }}</span>
                                 <span v-if="b.reminder_enabled" class="inline-flex items-center gap-1"><Bell aria-hidden="true" />Diingetin</span>
                                 <span v-if="b.status === 'paused'" class="badge">Dijeda</span>
                                 <span v-if="b.auto_pay_enabled" class="badge badge-accent">Auto bayar · {{ b.auto_pay_account?.name || "dompet hilang" }}</span>
@@ -134,8 +138,19 @@ function dueMonth(bill) {
 
         <Sheet :open="open" :title="editing ? 'Ubah tagihan' : 'Tambah tagihan'" @close="close">
             <form id="bill-form" class="grid gap-4" @submit.prevent="save">
-                <label class="field"><span>Nama</span><input v-model="form.name" required placeholder="Internet rumah" /></label>
-                <label class="field"><span>Nominal</span><MoneyInput v-model="form.amount" required placeholder="350.000" class="money" /></label>
+                <div class="seg" role="group" aria-label="Jenis tagihan">
+                    <button type="button" class="seg-item" :aria-pressed="form.kind === 'regular'" @click="form.kind = 'regular'">Tagihan rutin</button>
+                    <button type="button" class="seg-item" :aria-pressed="form.kind === 'installment'" @click="form.kind = 'installment'; form.frequency ||= 'monthly'">Cicilan</button>
+                    <button type="button" class="seg-item" :aria-pressed="form.kind === 'paylater'" @click="form.kind = 'paylater'; form.frequency ||= 'monthly'">Paylater</button>
+                </div>
+                <label class="field"><span>Nama</span><input v-model="form.name" required :placeholder="form.kind === 'regular' ? 'Internet rumah' : form.kind === 'paylater' ? 'Sepatu lari' : 'Cicilan motor'" /></label>
+                <label class="field"><span>{{ form.kind === "regular" ? "Nominal" : "Nominal per cicilan" }}</span><MoneyInput v-model="form.amount" required placeholder="350.000" class="money" /></label>
+                <div v-if="form.kind !== 'regular'" class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <label class="field"><span>{{ form.kind === "paylater" ? "Aplikasi" : "Lewat" }}</span><input v-model="form.provider" maxlength="80" :placeholder="form.kind === 'paylater' ? 'SPayLater, Kredivo…' : 'Leasing, bank…'" /></label>
+                    <label class="field"><span>Tenor (kali)</span><input v-model.number="form.installment_count" required type="number" min="1" max="600" inputmode="numeric" placeholder="12" /></label>
+                    <label class="field"><span>Udah dibayar</span><input v-model.number="form.installments_paid" type="number" min="0" :max="form.installment_count || 600" inputmode="numeric" placeholder="0" /></label>
+                </div>
+                <p v-if="form.kind !== 'regular' && form.installment_count && form.amount" class="text-xs text-muted">Sisa {{ Math.max(0, form.installment_count - (form.installments_paid || 0)) }} kali, total {{ formatRupiah(Number(form.amount) * Math.max(0, form.installment_count - (form.installments_paid || 0)), 0) }}. Pas cicilan terakhir lunas, tagihannya berhenti sendiri.</p>
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <label class="field"><span>Jatuh tempo</span><input v-model="form.due_date" required type="date" /></label>
                     <label class="field"><span>Berulang</span>

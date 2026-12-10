@@ -78,8 +78,9 @@ const iconMap = {
 function transactionLink(tx) {
     const purpose = tx.financial_purpose || "";
     if (purpose === "balance_adjustment") return "/accounts";
-    if (purpose.startsWith("asset_")) return "/investasi";
+    if (purpose.startsWith("asset_")) return "/aset/lanjutan";
     if (purpose.startsWith("shared_")) return "/kolaborasi";
+    if (purpose.startsWith("debt_")) return "/patungan";
     return `/transactions/${tx.id}/edit`;
 }
 

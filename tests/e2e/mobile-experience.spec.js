@@ -44,7 +44,7 @@ test("authenticated routes fit the requested viewport widths", async ({ page }) 
     await page.waitForTimeout(500);
     const routes = [
         "/dashboard", "/transactions", "/transactions/create", "/accounts",
-        "/budget", "/goals", "/investasi", "/bills", "/report", "/scan",
+        "/budget", "/goals", "/aset", "/aset/lanjutan", "/bills", "/report", "/scan",
         "/kolaborasi", "/settings", "/settings/whatsapp", "/categories",
     ];
     const widths = [320, 375, 390, 430, 768, 1024, 1280, 1440];

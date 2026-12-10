@@ -121,6 +121,12 @@ class QuickAddParser
         );
     }
 
+    /** Baca satu nominal dari teks bebas ("180rb", "1,5jt", "Rp50.000"). */
+    public function amountFrom(string $text): ?string
+    {
+        return $this->amount($text);
+    }
+
     private function amount(string $text): ?string
     {
         preg_match_all('/(?<![\pL\pN.,])(?:rp\s*)?(-?\d+(?:[.,]\d+)*)\s*(juta|ribu|jt|rb|k)?(?![\pL\pN.,])/iu', $text, $matches, PREG_SET_ORDER);

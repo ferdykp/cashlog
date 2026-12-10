@@ -17,7 +17,26 @@ class WhatsAppIntegrationController extends Controller
     {
         $c = WhatsAppConnection::where('user_id', $r->user()->id)->first();
 
-        return response()->json(['data' => $c ? ['connected' => $c->status === 'connected', 'phone_number' => $c->phone_number, 'verified_at' => $c->verified_at] : ['connected' => false]]);
+        return response()->json(['data' => $c ? [
+            'connected' => $c->status === 'connected', 'phone_number' => $c->phone_number, 'verified_at' => $c->verified_at,
+            'weekly_recap_enabled' => (bool) $c->weekly_recap_enabled,
+            'budget_alerts_enabled' => (bool) $c->budget_alerts_enabled,
+            'due_reminders_enabled' => (bool) $c->due_reminders_enabled,
+        ] : ['connected' => false]]);
+    }
+
+    public function preferences(Request $r): JsonResponse
+    {
+        $data = $r->validate([
+            'weekly_recap_enabled' => ['sometimes', 'boolean'],
+            'budget_alerts_enabled' => ['sometimes', 'boolean'],
+            'due_reminders_enabled' => ['sometimes', 'boolean'],
+        ]);
+        $c = WhatsAppConnection::where('user_id', $r->user()->id)->where('status', 'connected')->first();
+        abort_unless($c, 409, 'Sambungkan WhatsApp dulu ya.');
+        $c->update($data);
+
+        return $this->status($r);
     }
 
     public function pairing(Request $r): JsonResponse

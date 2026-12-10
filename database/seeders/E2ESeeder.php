@@ -10,12 +10,14 @@ class E2ESeeder extends Seeder
 {
     public function run(): void
     {
-        User::updateOrCreate(
+        $user = User::updateOrCreate(
             ['email' => 'test@example.com'],
             [
                 'name' => 'Test User',
                 'password' => Hash::make('password'),
             ],
         );
+        // Pengguna tanpa dompet diarahkan ke onboarding (/mulai); e2e menguji beranda.
+        $user->accounts()->firstOrCreate(['name' => 'Tunai'], ['type' => 'cash', 'balance' => 0]);
     }
 }

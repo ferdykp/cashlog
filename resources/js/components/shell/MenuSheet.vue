@@ -9,7 +9,7 @@ defineProps({ open: { type: Boolean, default: false } });
 const emit = defineEmits(["close"]);
 const auth = useAuthStore();
 const { isDark, setTheme } = useTheme();
-const mobileOnly = primaryNav.filter((item) => ["/report", "/kolaborasi", "/goals", "/investasi", "/bills"].includes(item.path));
+const mobileOnly = primaryNav.filter((item) => ["/patungan", "/report", "/kolaborasi", "/goals", "/aset", "/bills"].includes(item.path));
 </script>
 
 <template>

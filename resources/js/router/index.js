@@ -1,6 +1,10 @@
 // resources/js/router/index.js
 import { createRouter, createWebHistory } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
+import { useAccountStore } from "@/stores/account";
+import api from "@/lib/axios";
+
+let welcomeChecked = false;
 
 const AppLayout = () => import("@/layouts/AppLayout.vue");
 const Login = () => import("@/views/Login.vue");
@@ -17,10 +21,14 @@ const TransactionHistory = () => import("../views/TransactionHistory.vue");
 const Budget = () => import("../views/Budget.vue");
 const Goals = () => import("../views/Goals.vue");
 const Investments = () => import("../views/Investments.vue");
+const Assets = () => import("../views/Assets.vue");
 const Report = () => import("../views/Report.vue");
 const Settings = () => import("../views/Settings.vue");
 const SmartImport = () => import("../views/SmartImport.vue");
 const Bills = () => import("../views/Bills.vue");
+const Debts = () => import("../views/Debts.vue");
+const CsvImport = () => import("../views/CsvImport.vue");
+const Welcome = () => import("../views/Welcome.vue");
 const WhatsAppIntegration = () => import("../views/WhatsAppIntegration.vue");
 const EmailIntegration = () => import("../views/EmailIntegration.vue");
 const SharedWorkspace = () => import("../views/SharedWorkspace.vue");
@@ -50,6 +58,12 @@ const routes = [
         name: "register",
         component: Register,
         meta: { requiresGuest: true },
+    },
+    {
+        path: "/mulai",
+        name: "welcome",
+        component: Welcome,
+        meta: { requiresAuth: true },
     },
     {
         path: "/verify-google",
@@ -95,6 +109,9 @@ const routes = [
             },
             { path: "scan", name: "scan", component: SmartImport, meta: { title: "Scan struk" } },
             { path: "bills", name: "bills", component: Bills, meta: { title: "Tagihan" } },
+            { path: "patungan", name: "debts", component: Debts, meta: { title: "Patungan & Utang" } },
+            { path: "utang", redirect: "/patungan" },
+            { path: "impor-mutasi", name: "csv-import", component: CsvImport, meta: { title: "Impor mutasi" } },
             {
                 path: "settings/whatsapp",
                 name: "settings.whatsapp",
@@ -135,18 +152,27 @@ const routes = [
                 meta: { requiresAuth: true, title: "Target" },
             },
             {
-                path: "investasi",
+                path: "aset",
                 name: "assets.index",
-                component: Investments,
-                meta: { requiresAuth: true, title: "Investasi" },
+                component: Assets,
+                meta: { requiresAuth: true, title: "Aset" },
             },
+            {
+                // Halaman Investasi lama: riwayat beli/jual lengkap, unit RDPU, alokasi target.
+                path: "aset/lanjutan",
+                name: "assets.advanced",
+                component: Investments,
+                meta: { requiresAuth: true, title: "Aset · mode lanjutan" },
+            },
+            // Link lama ke /investasi?asset=… tetap membuka tampilan lengkap.
+            { path: "investasi", redirect: (to) => (Object.keys(to.query).length ? { path: "/aset/lanjutan", query: to.query } : "/aset") },
             {
                 path: "kolaborasi",
                 name: "collaboration.index",
                 component: SharedWorkspace,
-                meta: { requiresAuth: true, title: "Keuangan bersama" },
+                meta: { requiresAuth: true, title: "Tabungan bareng" },
             },
-            { path: "assets", redirect: "/investasi" },
+            { path: "assets", redirect: "/aset" },
 
             {
                 path: "report",
@@ -179,7 +205,7 @@ const router = createRouter({
 router.beforeEach(async (to) => {
     const authStore = useAuthStore();
     // Old links opened investments as a tab of the goals page.
-    if (to.path === "/goals" && to.query.tab === "assets") return "/investasi";
+    if (to.path === "/goals" && to.query.tab === "assets") return "/aset";
 
     if ((to.meta.requiresAuth || to.meta.requiresGuest) && !authStore.user) {
         await authStore.fetchUser();
@@ -191,6 +217,26 @@ router.beforeEach(async (to) => {
 
     if (to.meta.requiresGuest && authStore.isAuthenticated) {
         return "/dashboard";
+    }
+
+    // Teman baru tanpa dompet: tawarkan onboarding singkat sekali saja.
+    if (to.name === "dashboard" && authStore.isAuthenticated && !welcomeChecked) {
+        welcomeChecked = true;
+        const userId = authStore.user?.id;
+        if (userId && localStorage.getItem(`ledger:welcomed:${userId}`) !== "1") {
+            const accountStore = useAccountStore();
+            let count = accountStore.accounts.length;
+            if (!count) {
+                try {
+                    const { data } = await api.get("/api/accounts");
+                    count = (Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []).length;
+                } catch {
+                    count = -1; // gagal cek: jangan paksa ke onboarding
+                }
+            }
+            if (count === 0) return "/mulai";
+            if (count > 0) localStorage.setItem(`ledger:welcomed:${userId}`, "1");
+        }
     }
 });
 

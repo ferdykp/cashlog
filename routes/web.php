@@ -3,10 +3,12 @@
 use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\GmailAuthController;
 use App\Http\Controllers\GoogleAuthController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\ShareTargetController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/health', HealthController::class)->middleware('throttle:60,1');
 Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->middleware('throttle:10,1');
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->middleware('throttle:20,1');
 Route::get('/auth/gmail/redirect', [GmailAuthController::class, 'redirect'])->middleware('throttle:10,1');

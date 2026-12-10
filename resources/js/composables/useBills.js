@@ -17,6 +17,10 @@ export function useBills() {
         editing = ref(null);
     const defaults = () => ({
         name: "",
+        kind: "regular",
+        provider: "",
+        installment_count: "",
+        installments_paid: 0,
         amount: "",
         due_date: localDate(),
         frequency: "",
@@ -31,6 +35,8 @@ export function useBills() {
     const summary = ref({
         active_count: 0,
         monthly_total: 0,
+        installment_debt: 0,
+        installment_count: 0,
         overdue_count: 0,
         auto_pay_attention_count: 0,
     });
@@ -70,6 +76,10 @@ export function useBills() {
             due_date: String(bill.due_date).slice(0, 10),
             auto_pay_enabled: Boolean(bill.auto_pay_enabled),
             auto_pay_account_id: bill.auto_pay_account_id || "",
+            kind: bill.kind || "regular",
+            provider: bill.provider || "",
+            installment_count: bill.installment_count || "",
+            installments_paid: bill.installments_paid || 0,
         };
         open.value = true;
     }
@@ -103,6 +113,13 @@ export function useBills() {
             amount: String(form.value.amount || "0"),
         };
         if (!payload.auto_pay_enabled) payload.auto_pay_account_id = null;
+        if (payload.kind === "regular") {
+            payload.installment_count = null;
+            payload.installments_paid = 0;
+        } else {
+            payload.installment_count = Number(payload.installment_count) || null;
+            payload.installments_paid = Number(payload.installments_paid) || 0;
+        }
         return mutate(
             () =>
                 editing.value

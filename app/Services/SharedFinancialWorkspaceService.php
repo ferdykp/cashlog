@@ -163,6 +163,29 @@ class SharedFinancialWorkspaceService
         }, 3);
     }
 
+    /**
+     * Tabungan bareng: setor dari dompet pribadi langsung ke satu target,
+     * satu langkah (setoran kas + cadangan target sekaligus).
+     */
+    public function depositToGoal(User $user, int $workspaceId, int $goalId, array $data): array
+    {
+        return DB::transaction(function () use ($user, $workspaceId, $goalId, $data) {
+            $this->lockedWorkspace($user, $workspaceId);
+            $goal = DB::table('shared_financial_workspace_goals')->where('workspace_id', $workspaceId)->where('is_active', true)->find($goalId);
+            abort_unless($goal, 404, 'Target bersama tidak ditemukan.');
+            $key = $data['idempotency_key'] ?? null;
+            $this->contribute($user, $workspaceId, [
+                'source_account_id' => $data['source_account_id'], 'amount' => $data['amount'], 'entry_date' => $data['entry_date'],
+                'note' => $data['note'] ?? 'Setor ke '.$goal->name, 'idempotency_key' => $key ? $key.':c' : null,
+            ]);
+
+            return $this->allocateGoal($user, $workspaceId, $goalId, [
+                'action' => 'allocate', 'amount' => $data['amount'], 'allocation_date' => $data['entry_date'],
+                'note' => $data['note'] ?? null, 'idempotency_key' => $key ? $key.':a' : null,
+            ]);
+        }, 3);
+    }
+
     public function createGoal(User $user, int $workspaceId, array $data): array
     {
         $this->lockedWorkspace($user, $workspaceId);
@@ -544,13 +567,29 @@ class SharedFinancialWorkspaceService
                 $funded = DecimalMath::add($funded, (string) $allocation->amount);
             }
 
+            $history = DB::table('shared_financial_workspace_goal_allocations as a')->join('users as u', 'u.id', '=', 'a.member_user_id')
+                ->where('a.workspace_id', $workspaceId)->where('a.goal_id', $goal->id)
+                ->orderByDesc('a.allocation_date')->orderByDesc('a.id')->limit(30)
+                ->select('a.id', 'a.member_user_id as user_id', 'u.name', 'a.action', 'a.amount', 'a.allocation_date', 'a.note')->get();
+
             return [
+                'history' => $history,
                 'id' => $goal->id, 'name' => $goal->name, 'target_amount' => $goal->target_amount, 'target_date' => $goal->target_date,
                 'funded_amount' => $funded, 'remaining_amount' => DecimalMath::compare($goal->target_amount, $funded) > 0 ? DecimalMath::subtract($goal->target_amount, $funded) : '0.00',
                 'progress_percent' => DecimalMath::compare($goal->target_amount, '0.00') > 0 ? min(100, (int) DecimalMath::divide(DecimalMath::multiply($funded, '100', 4), $goal->target_amount, 2)) : 0,
                 'allocations' => $allocations,
             ];
         })->all();
+
+        $contributed = DB::table('shared_financial_workspace_cash_entries')->where('workspace_id', $workspaceId)
+            ->whereNotNull('member_user_id')->groupBy('member_user_id')
+            ->selectRaw("member_user_id, COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) as total")
+            ->pluck('total', 'member_user_id');
+        $members = $members->map(function ($member) use ($contributed) {
+            $member->total_contributed = DecimalMath::add((string) ($contributed[$member->id] ?? '0'), '0.00');
+
+            return $member;
+        });
 
         return [
             'id' => $workspace->id, 'name' => $workspace->name, 'owner_user_id' => $workspace->owner_user_id,

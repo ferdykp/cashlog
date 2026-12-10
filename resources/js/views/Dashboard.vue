@@ -519,8 +519,8 @@ onUnmounted(() => {
                         </template>
                         <span v-else class="card-sub">Mau nabung buat apa? Bikin target pertamamu.</span>
                     </router-link>
-                    <router-link to="/investasi" class="card card-link home-invest">
-                        <div class="card-head"><h2 class="card-title">Investasi</h2><ChevronRight class="h-4 w-4 text-muted" aria-hidden="true" /></div>
+                    <router-link to="/aset" class="card card-link home-invest">
+                        <div class="card-head"><h2 class="card-title">Aset</h2><ChevronRight class="h-4 w-4 text-muted" aria-hidden="true" /></div>
                         <b class="stat-value"><AnimatedMoney :value="investmentTotal" :masked="masked" /></b>
                         <span class="card-sub">
                             <template v-if="compareDecimal(netWorth?.investment_in_transit || '0', '0.00') > 0">{{ money(netWorth.investment_in_transit) }} masih diproses</template>

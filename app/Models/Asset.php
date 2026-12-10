@@ -8,9 +8,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Asset extends Model
 {
-    protected $fillable = ['user_id', 'type', 'valuation_mode', 'manual_current_value', 'name', 'provider', 'identifier', 'storage_type', 'start_date', 'maturity_date', 'currency'];
+    protected $fillable = ['user_id', 'type', 'valuation_mode', 'manual_current_value', 'auto_price', 'annual_yield', 'name', 'provider', 'identifier', 'storage_type', 'start_date', 'maturity_date', 'currency'];
 
-    protected $casts = ['start_date' => 'date:Y-m-d', 'maturity_date' => 'date:Y-m-d'];
+    protected $casts = ['start_date' => 'date:Y-m-d', 'maturity_date' => 'date:Y-m-d', 'auto_price' => 'boolean', 'annual_yield' => 'decimal:3'];
 
     public function user(): BelongsTo
     {

@@ -18,6 +18,7 @@ import {
     Copy,
 } from "@lucide/vue";
 import api from "@/lib/axios";
+import NotificationPrefs from "@/components/whatsapp/NotificationPrefs.vue";
 import { useNotificationStore } from "@/stores/notification";
 
 const notify = useNotificationStore();
@@ -586,6 +587,8 @@ onUnmounted(() => {
                             Putuskan WhatsApp
                         </button>
                     </div>
+
+                    <NotificationPrefs :status="status" @update="status = $event" />
                 </div>
             </section>
 

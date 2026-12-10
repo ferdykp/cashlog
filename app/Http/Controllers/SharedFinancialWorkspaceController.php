@@ -147,6 +147,18 @@ class SharedFinancialWorkspaceController extends Controller
         return response()->json(['data' => $service->updateGoal($request->user(), $workspace, $goal, $data)]);
     }
 
+    public function depositToGoal(Request $request, int $workspace, int $goal, SharedFinancialWorkspaceService $service)
+    {
+        $data = $request->validate([
+            'source_account_id' => ['required', 'integer'],
+            'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:9999999999999.99'],
+            'entry_date' => ['required', 'date_format:Y-m-d'], 'note' => ['nullable', 'string', 'max:500'],
+            'idempotency_key' => ['nullable', 'string', 'max:76'],
+        ]);
+
+        return response()->json(['data' => $service->depositToGoal($request->user(), $workspace, $goal, $data)], 201);
+    }
+
     public function allocateGoal(Request $request, int $workspace, int $goal, SharedFinancialWorkspaceService $service)
     {
         $data = $request->validate([

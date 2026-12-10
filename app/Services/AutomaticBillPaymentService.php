@@ -92,8 +92,12 @@ class AutomaticBillPaymentService
             $payment->message = null;
             $payment->save();
 
-            if ($bill->frequency === 'once') {
+            if ($bill->isInstallment()) {
+                $bill->installments_paid = min($bill->installment_count, $bill->installments_paid + 1);
+            }
+            if ($bill->frequency === 'once' || ($bill->isInstallment() && $bill->installments_paid >= $bill->installment_count)) {
                 $bill->status = 'paid';
+                $bill->recurrence_generated_at = now();
             } else {
                 $bill->due_date = match ($bill->frequency) {
                     'weekly' => $bill->due_date->copy()->addWeek(),

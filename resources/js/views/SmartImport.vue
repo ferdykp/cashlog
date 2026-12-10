@@ -570,6 +570,16 @@ function useDraft() {
     });
 }
 
+// Bagi struk ini ke teman: bawa item hasil scan ke form patungan.
+function splitDraft() {
+    const q = result.value?.draft || {};
+    sessionStorage.setItem(
+        "ledger.splitDraft",
+        JSON.stringify({ title: q.merchant || "", total: q.amount ?? "", date: q.date || "", items: q.items || [], charges: q.charges || {} }),
+    );
+    router.push({ path: "/patungan", query: { split: "1" } });
+}
+
 /*
 |--------------------------------------------------------------------------
 | Reset
@@ -920,6 +930,9 @@ onUnmounted(() => {
                         class="primary-button w-full"
                     >
                         Review & lengkapi transaksi
+                    </button>
+                    <button type="button" class="btn btn-secondary btn-block mt-2" @click="splitDraft">
+                        Bagi struk ini sama teman{{ result.draft?.items?.length ? ` (${result.draft.items.length} item)` : "" }}
                     </button>
                 </div>
             </div>

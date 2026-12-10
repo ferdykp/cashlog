@@ -180,6 +180,8 @@ class OcrService
             'reference_number' => $this->parseReference($lines),
             'type' => $this->detectType($text),
             'note' => $this->parseNote($lines),
+            // Usulan item untuk bagi tagihan per item.
+            ...app(ReceiptItemParser::class)->parse($text),
         ];
     }
 

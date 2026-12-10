@@ -11,6 +11,7 @@ use App\Http\Requests\Asset\StoreAssetTransactionRequest;
 use App\Models\Asset;
 use App\Models\AssetTransaction;
 use App\Services\AssetService;
+use App\Services\Market\GoldPriceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +27,9 @@ class AssetController extends Controller
     public function store(StoreAssetRequest $request, AssetService $service)
     {
         $asset = $service->create($request->user(), $request->validated());
+        if ($asset->type === 'gold' && ! $asset->prices()->exists()) {
+            app(GoldPriceService::class)->applyToAssets($asset);
+        }
 
         return response()->json(['data' => $service->snapshot($asset)], 201);
     }
@@ -46,6 +50,7 @@ class AssetController extends Controller
             'storage_type' => ['nullable', Rule::in(['physical', 'digital'])],
             'start_date' => ['nullable', 'date'],
             'maturity_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'annual_yield' => ['nullable', 'numeric', 'gte:0', 'lte:100'],
         ]);
         $updated = $service->updateMetadata($request->user(), $asset, $data);
 
@@ -81,6 +86,22 @@ class AssetController extends Controller
         $price = $service->setPrice($request->user(), $asset, $request->validated());
 
         return response()->json(['data' => $price]);
+    }
+
+    /** Kembali mengikuti harga emas otomatis setelah sebelumnya diisi manual. */
+    public function useAutoPrice(Request $request, Asset $asset, GoldPriceService $prices, AssetService $service)
+    {
+        abort_unless($asset->user_id === $request->user()->id, 404);
+        abort_unless($asset->type === 'gold', 422, 'Harga otomatis cuma tersedia untuk emas.');
+        $asset->update(['auto_price' => true]);
+        $prices->applyToAssets($asset);
+
+        return response()->json(['data' => $service->snapshot($asset->fresh())]);
+    }
+
+    public function marketPrices(GoldPriceService $prices)
+    {
+        return response()->json(['data' => $prices->latest()]);
     }
 
     public function completeRdpuUnits(CompleteRdpuUnitsRequest $request, Asset $asset, AssetService $service)

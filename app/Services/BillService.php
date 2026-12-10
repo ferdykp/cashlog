@@ -56,6 +56,14 @@ class BillService
 
     public function save(User $user, array $data, ?Bill $bill = null): Bill
     {
+        if (array_key_exists('kind', $data) && ! in_array($data['kind'], ['installment', 'paylater'], true)) {
+            $data['installment_count'] = null;
+            $data['installments_paid'] = 0;
+        }
+        if (array_key_exists('installments_paid', $data) && $data['installments_paid'] === null) {
+            $data['installments_paid'] = 0;
+        }
+
         return DB::transaction(function () use ($user, $data, $bill) {
             if ($bill) {
                 $bill = $user->bills()->lockForUpdate()->findOrFail($bill->id);
@@ -65,7 +73,12 @@ class BillService
             }
 
             if ($bill->status === 'paid' && ! $bill->recurrence_generated_at) {
-                $nextDate = match ($bill->frequency) {
+                if ($bill->isInstallment()) {
+                    $bill->installments_paid = min($bill->installment_count, $bill->installments_paid + 1);
+                    $bill->save();
+                }
+                $finished = $bill->isInstallment() && $bill->installments_paid >= $bill->installment_count;
+                $nextDate = $finished ? null : match ($bill->frequency) {
                     'weekly' => $bill->due_date->copy()->addWeek(),
                     'monthly' => $bill->due_date->copy()->addMonthNoOverflow(),
                     'yearly' => $bill->due_date->copy()->addYearNoOverflow(),
@@ -75,6 +88,8 @@ class BillService
                     $next = $bill->replicate(['recurrence_generated_at']);
                     $next->fill(['status' => 'active', 'due_date' => $nextDate]);
                     $next->save();
+                }
+                if ($nextDate || $bill->isInstallment()) {
                     $bill->forceFill(['recurrence_generated_at' => now()])->save();
                 }
             }

@@ -2,17 +2,21 @@
 
 namespace App\Services\Email;
 
+use App\Services\AI\AiQuota;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
 
 class GmailTransactionAiParser
 {
-    public function parse(string $text): ?array
+    public function parse(string $text, ?int $userId = null): ?array
     {
         $key = config('services.devflow_ai.key');
         $endpoint = config('services.devflow_ai.endpoint');
         if (! config('services.devflow_ai.enabled') || ! $key || ! $endpoint) {
+            return null;
+        }
+        if (! app(AiQuota::class)->consume($userId)) {
             return null;
         }
 

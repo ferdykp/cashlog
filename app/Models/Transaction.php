@@ -20,7 +20,19 @@ class Transaction extends Model
         'asset_refund' => 'Pengembalian dana investasi',
         'shared_contribution' => 'Setoran ruang bersama',
         'shared_withdrawal' => 'Penarikan ruang bersama',
+        self::PURPOSE_DEBT_LEND => 'Minjemin uang',
+        self::PURPOSE_DEBT_BORROW => 'Pinjam uang',
+        self::PURPOSE_DEBT_COLLECT => 'Terima bayaran utang',
+        self::PURPOSE_DEBT_REPAY => 'Bayar utang',
     ];
+
+    public const PURPOSE_DEBT_LEND = 'debt_lend';
+
+    public const PURPOSE_DEBT_BORROW = 'debt_borrow';
+
+    public const PURPOSE_DEBT_COLLECT = 'debt_collect';
+
+    public const PURPOSE_DEBT_REPAY = 'debt_repay';
 
     public static function purposeLabel(?string $purpose): ?string
     {

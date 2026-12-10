@@ -50,7 +50,8 @@ export function useFinancialWorkspace(kind) {
     });
     const monthlyTargetForm = ref({ type: "rdpu", amount: "" });
     const selectedGoalId = ref(null);
-    const selectedAssetId = ref(null);
+    // Halaman Aset membuka mode lanjutan langsung ke aset tertentu lewat ?asset=ID.
+    const selectedAssetId = ref(route.query.asset ? Number(route.query.asset) : null);
     const loading = ref(true);
     const hasLoadedData = ref(false);
     const busy = ref(false);

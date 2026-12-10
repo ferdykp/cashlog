@@ -1,6 +1,7 @@
 <script setup>
 import EmptyState from "@/components/ui/EmptyState.vue";
 import { askConfirm } from "@/composables/useConfirm";
+import SavingsTogether from "@/components/shared/SavingsTogether.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
@@ -757,11 +758,11 @@ watch(
     <main class="app-page space-y-6 pb-8">
         <header class="financial-page-header workspace-page-header">
             <div class="financial-page-title">
-                <p class="eyebrow">Ruang kolaborasi</p>
-                <h1>Keuangan bersama</h1>
+                <p class="eyebrow">Bareng pasangan atau teman</p>
+                <h1>Tabungan bareng</h1>
                 <p class="text-sm text-ink-500">
-                    Kelola setoran, pembelian, dan porsi aset bersama tanpa
-                    membuka ledger pribadi.
+                    Nabung buat satu tujuan bareng-bareng. Kelihatan siapa setor
+                    berapa, tanpa buka catatan pribadi masing-masing.
                 </p>
             </div>
             <div class="workspace-header-actions">
@@ -872,6 +873,7 @@ watch(
             </section>
 
             <template v-if="workspace">
+                <SavingsTogether :workspace="workspace" @update="workspace = $event" @new-goal="openAction('goal')" />
                 <section class="workspace-overview-grid">
                     <article class="surface-card workspace-overview-primary">
                         <p>Kas bersama</p>

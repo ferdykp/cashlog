@@ -125,7 +125,7 @@ class TransactionService
             $transaction = $user->transactions()->lockForUpdate()->findOrFail($transaction->id);
             abort_if(BillPayment::where('transaction_id', $transaction->id)->exists(), 409, 'Transaksi pembayaran otomatis dikelola dari menu Tagihan agar riwayat saldo tetap konsisten.');
             abort_if($transaction->financial_purpose === Transaction::PURPOSE_BALANCE_ADJUSTMENT, 409, 'Penyesuaian saldo tidak dapat diubah. Hapus lalu buat penyesuaian baru dari halaman Dompet.');
-            abort_if($transaction->financial_purpose, 409, 'Transaksi ini dibuat dari halaman Investasi atau Kolaborasi dan hanya dapat diubah dari sana.');
+            abort_if($transaction->financial_purpose, 409, 'Transaksi ini dibuat dari halaman lain (Investasi, Bersama, atau Patungan & Utang) dan hanya bisa diubah dari sana.');
             $this->lockAccounts($user, [$transaction->account_id, $transaction->related_account_id, $data['account_id'], $data['to_account_id'] ?? null]);
             $oldAccount = $this->lockAccount($user, (int) $transaction->account_id);
             $oldRelated = $transaction->type === 'transfer' && $transaction->related_account_id
@@ -172,7 +172,7 @@ class TransactionService
         DB::transaction(function () use ($user, $transaction) {
             $transaction = $user->transactions()->lockForUpdate()->findOrFail($transaction->id);
             abort_if(BillPayment::where('transaction_id', $transaction->id)->exists(), 409, 'Transaksi pembayaran otomatis dikelola dari menu Tagihan agar riwayat saldo tetap konsisten.');
-            abort_if($transaction->financial_purpose && $transaction->financial_purpose !== Transaction::PURPOSE_BALANCE_ADJUSTMENT, 409, 'Transaksi ini dibuat dari halaman Investasi atau Kolaborasi dan hanya dapat dibatalkan dari sana.');
+            abort_if($transaction->financial_purpose && $transaction->financial_purpose !== Transaction::PURPOSE_BALANCE_ADJUSTMENT, 409, 'Transaksi ini dibuat dari halaman lain (Investasi, Bersama, atau Patungan & Utang) dan hanya bisa dibatalkan dari sana.');
             $this->lockAccounts($user, [$transaction->account_id, $transaction->related_account_id]);
             $account = $this->lockAccount($user, (int) $transaction->account_id);
             $related = $transaction->type === 'transfer' && $transaction->related_account_id
@@ -230,6 +230,43 @@ class TransactionService
                 'idempotency_key' => $data['idempotency_key'] ?? null,
             ])->load(['account', 'relatedAccount', 'category']);
         }, 3);
+    }
+
+    /**
+     * Catat transaksi sistem (misalnya minjemin uang atau bayar utang) yang
+     * mengubah saldo tapi tidak masuk laporan pemasukan/pengeluaran.
+     * Harus dipanggil di dalam DB::transaction milik pemanggil.
+     */
+    public function recordSystemTransaction(User $user, int $accountId, string $type, string $amount, string $date, string $note, string $purpose): Transaction
+    {
+        abort_unless(in_array($type, ['income', 'expense'], true), 422);
+        $account = $this->lockAccount($user, $accountId);
+        abort_if($account->is_archived, 422, 'Dompet ini sudah diarsipkan.');
+        $this->applyBalanceEffect($account, null, $type, $amount, 1);
+
+        return $user->transactions()->create([
+            'account_id' => $account->id,
+            'type' => $type,
+            'amount' => $amount,
+            'note' => $note,
+            'date' => $date,
+            'financial_purpose' => $purpose,
+        ]);
+    }
+
+    /** Batalkan transaksi sistem: kembalikan saldo lalu hapus barisnya. */
+    public function reverseSystemTransaction(User $user, ?int $transactionId): void
+    {
+        if (! $transactionId) {
+            return;
+        }
+        $transaction = $user->transactions()->lockForUpdate()->find($transactionId);
+        if (! $transaction) {
+            return;
+        }
+        $account = $this->lockAccount($user, (int) $transaction->account_id);
+        $this->applyBalanceEffect($account, null, $transaction->type, $transaction->amount, -1);
+        $transaction->delete();
     }
 
     public function report(User $user, string $month): array

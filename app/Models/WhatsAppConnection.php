@@ -15,11 +15,17 @@ class WhatsAppConnection extends Model
         'status',
         'verified_at',
         'last_message_at',
+        'weekly_recap_enabled',
+        'budget_alerts_enabled',
+        'due_reminders_enabled',
     ];
 
     protected $casts = [
         'verified_at' => 'datetime',
         'last_message_at' => 'datetime',
+        'weekly_recap_enabled' => 'boolean',
+        'budget_alerts_enabled' => 'boolean',
+        'due_reminders_enabled' => 'boolean',
     ];
 
     public function user()

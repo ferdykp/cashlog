@@ -5,6 +5,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Sentry\Laravel\Integration;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -20,6 +21,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: ['share-target']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Error tracking aktif otomatis setelah `composer require sentry/sentry-laravel`
+        // dan SENTRY_LARAVEL_DSN diisi. Tanpa paketnya, baris ini dilewati.
+        if (class_exists(Integration::class)) {
+            Integration::handles($exceptions);
+        }
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

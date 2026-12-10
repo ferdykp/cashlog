@@ -55,17 +55,39 @@ class NetWorthService
 
         $investments = DecimalMath::add(DecimalMath::add($marketValue, $bookValueFallback), $inTransit);
 
+        // Piutang dihitung sebagai aset, utang ke orang lain sebagai kewajiban.
+        $receivable = '0.00';
+        $payable = '0.00';
+        foreach ($user->debts()->where('status', 'open')->get(['direction', 'amount', 'paid_amount']) as $debt) {
+            if ($debt->direction === 'receivable') {
+                $receivable = DecimalMath::add($receivable, $debt->remaining_amount);
+            } else {
+                $payable = DecimalMath::add($payable, $debt->remaining_amount);
+            }
+        }
+        $installmentDebt = '0.00';
+        foreach ($user->bills()->where('status', 'active')->whereIn('kind', ['installment', 'paylater'])->whereNotNull('installment_count')->get() as $bill) {
+            $installmentDebt = DecimalMath::add($installmentDebt, (string) $bill->remaining_debt);
+        }
+        $cardDebt = $liabilities;
+        $liabilities = DecimalMath::add(DecimalMath::add($liabilities, $payable), $installmentDebt);
+        $totalAssets = DecimalMath::add(DecimalMath::add($cash, $investments), $receivable);
+
         return [
             'cash_total' => $cash,
             'investment_market_value' => $marketValue,
             'investment_book_value_fallback' => $bookValueFallback,
             'investment_in_transit' => $inTransit,
             'investment_total' => $investments,
-            'total_assets' => DecimalMath::add($cash, $investments),
+            'receivable_total' => $receivable,
+            'total_assets' => $totalAssets,
+            'credit_card_debt' => $cardDebt,
+            'payable_total' => $payable,
+            'installment_debt' => $installmentDebt,
             'liabilities_total' => $liabilities,
-            'net_worth' => DecimalMath::subtract(DecimalMath::add($cash, $investments), $liabilities),
+            'net_worth' => DecimalMath::subtract($totalAssets, $liabilities),
             'unpriced_assets_count' => $unpricedAssets,
-            'valuation_note' => 'Kekayaan bersih = total aset dikurangi utang kartu kredit (limit dikurangi sisa limit; kartu tanpa limit tidak dihitung). Aset tanpa harga terbaru memakai nilai buku pembelian; setoran RDPU yang sudah dibayar tetapi belum dikonfirmasi dihitung sebagai investasi dalam proses.',
+            'valuation_note' => 'Kekayaan bersih = total aset (termasuk piutang yang belum dibayar) dikurangi utang kartu kredit (limit dikurangi sisa limit; kartu tanpa limit tidak dihitung) utang ke orang lain, dan sisa cicilan/paylater. Aset tanpa harga terbaru memakai nilai buku pembelian; setoran RDPU yang sudah dibayar tetapi belum dikonfirmasi dihitung sebagai investasi dalam proses.',
         ];
     }
 }

@@ -70,10 +70,23 @@ return [
         'endpoint' => env('DEVFLOW_AI_ENDPOINT', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'),
         'key' => env('DEVFLOW_AI_API_KEY'),
         'model' => env('DEVFLOW_AI_MODEL', 'gemini-3.1-flash-lite'),
+        // Batas panggilan Gemini per pengguna per hari (0 = matikan Gemini untuk semua).
+        'daily_limit_per_user' => (int) env('AI_DAILY_LIMIT_PER_USER', 60),
     ],
 
     'whatsapp' => [
         'timezone' => env('WHATSAPP_TIMEZONE', 'Asia/Jakarta'),
+        // Jeda acak (detik) antar pesan proaktif supaya nomor bot tidak ditandai spam.
+        'proactive_delay_min' => (int) env('WHATSAPP_PROACTIVE_DELAY_MIN', 4),
+        'proactive_delay_max' => (int) env('WHATSAPP_PROACTIVE_DELAY_MAX', 12),
+    ],
+
+    // Harga emas harian (lihat docs/ops.md). Kosongkan URL untuk mematikan sumber itu.
+    'gold_price' => [
+        'buyback_url' => env('GOLD_BUYBACK_URL', 'https://www.logammulia.com/id/sell/gold'),
+        'spot_url' => env('GOLD_SPOT_URL', 'https://api.gold-api.com/price/XAU'),
+        'fx_url' => env('GOLD_FX_URL', 'https://open.er-api.com/v6/latest/USD'),
+        'timeout' => (int) env('GOLD_PRICE_TIMEOUT', 15),
     ],
 
     'evolution' => [
