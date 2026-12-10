@@ -198,7 +198,7 @@ class WhatsAppWorkflowTest extends TestCase
             'makan 35rb gopay tanggal: 31-02-2026'
         );
 
-        $this->assertStringContainsString('Format tanggal belum dikenali', $reply);
+        $this->assertStringContainsString('Tanggalnya belum kebaca', $reply);
         $this->assertDatabaseCount('transactions', 0);
         $this->assertSame('idle', ConversationSession::first()->state);
     }
@@ -303,14 +303,14 @@ class WhatsAppWorkflowTest extends TestCase
         $draft = $session->context;
         $draft['amount'] = -50000;
         $session->update(['context' => $draft]);
-        $this->assertStringContainsString('tidak valid', $processor->handle($this->phone, '1'));
+        $this->assertStringContainsString('nggak valid', $processor->handle($this->phone, '1'));
         $this->assertDatabaseCount('transactions', 0);
         $processor->handle($this->phone, 'bensin 50rb bca');
         $draft = $session->fresh()->context;
         $other = User::factory()->create()->categories()->create(['name' => 'Private', 'type' => 'expense']);
         $draft['category_id'] = $other->id;
         $session->update(['context' => $draft]);
-        $this->assertStringContainsString('tidak valid', $processor->handle($this->phone, '1'));
+        $this->assertStringContainsString('nggak valid', $processor->handle($this->phone, '1'));
         $this->assertDatabaseCount('transactions', 0);
     }
 
@@ -319,13 +319,15 @@ class WhatsAppWorkflowTest extends TestCase
         $processor = app(WhatsAppMessageProcessor::class);
         $processor->handle($this->phone, 'makan 35k gopay');
         $this->assertStringContainsString(
-            'Transaksi dibatalkan',
+            'Oke, dibatalin',
             $processor->handle($this->phone, '3')
         );
         $processor->handle($this->phone, 'makan 35k gopay');
+        $this->assertStringContainsString('Oke, dibatalin', $processor->handle($this->phone, '2'));
+        $processor->handle($this->phone, 'makan 35k gopay');
         $this->travel(31)->minutes();
         $this->assertStringContainsStringIgnoringCase(
-            'tidak ada transaksi yang menunggu konfirmasi',
+            'nggak ada transaksi yang nunggu jawabanmu',
             $processor->handle($this->phone, '1')
         );
         $processor->handle($this->phone, 'makan 35k gopay');
@@ -374,7 +376,7 @@ class WhatsAppWorkflowTest extends TestCase
 
         $this->assertStringContainsString('💳 bca', $reply);
         $this->assertStringContainsString('🏷️ Transportasi', $reply);
-        $this->assertStringContainsString('Balas *1* untuk simpan', $reply);
+        $this->assertStringContainsString('Balas *1* buat simpan', $reply);
         $this->assertDatabaseHas('conversation_sessions', [
             'user_id' => $this->user->id,
             'state' => 'waiting_confirmation',
@@ -437,7 +439,7 @@ class WhatsAppWorkflowTest extends TestCase
         $this->assertStringContainsString('bca', $processor->handle($this->phone, 'dompet'));
         $this->assertStringNotContainsString('rahasia', $processor->handle($this->phone, 'dompet'));
         $this->assertStringContainsString('Rp2.000.000', $processor->handle($this->phone, 'saldo bca'));
-        $this->assertStringContainsString('tidak ditemukan', $processor->handle($this->phone, 'saldo rahasia'));
+        $this->assertStringContainsString('nggak ketemu', $processor->handle($this->phone, 'saldo rahasia'));
         $this->assertStringContainsString('Pemasukan', $processor->handle($this->phone, 'ringkasan hari ini'));
         $this->assertStringContainsString('Pengeluaran', $processor->handle($this->phone, 'ringkasan bulan ini'));
         $this->assertStringContainsString('Belum ada transaksi', $processor->handle($this->phone, '5 transaksi terakhir'));
@@ -467,7 +469,7 @@ class WhatsAppWorkflowTest extends TestCase
     {
         $processor = app(WhatsAppMessageProcessor::class);
         foreach (['riwayat', 'riwayat transaksi', 'transaksi terakhir', '5 transaksi terakhir'] as $command) {
-            $this->assertStringContainsString('Belum ada transaksi yang tercatat', $processor->handle($this->phone, $command));
+            $this->assertStringContainsString('Belum ada transaksi yang kecatat', $processor->handle($this->phone, $command));
         }
 
         $help = $processor->handle($this->phone, 'bantuan');
@@ -476,7 +478,7 @@ class WhatsAppWorkflowTest extends TestCase
         $this->assertStringContainsString('riwayat', $help);
 
         $this->assertStringContainsString('Panduan WhatsApp', $processor->handle($this->phone, 'bntuan'));
-        $this->assertStringContainsString('Pesan belum dikenali', $processor->handle($this->phone, 'xyzzy'));
+        $this->assertStringContainsString('belum nangkep', $processor->handle($this->phone, 'xyzzy'));
         $this->assertDatabaseCount('transactions', 0);
     }
 
@@ -488,7 +490,7 @@ class WhatsAppWorkflowTest extends TestCase
         $this->assertStringContainsString('Saldo bca', $processor->handle($this->phone, 'saldo bca'));
         $this->assertSame('waiting_confirmation', ConversationSession::first()->fresh()->state);
         $this->assertDatabaseCount('transactions', 0);
-        $this->assertStringContainsString('tersimpan', $processor->handle($this->phone, '1'));
+        $this->assertStringContainsString('udah kecatat', $processor->handle($this->phone, '1'));
         $this->assertDatabaseCount('transactions', 1);
         $this->assertStringContainsString('50.000', $processor->handle($this->phone, '5 transaksi terakhir'));
     }

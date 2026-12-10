@@ -67,7 +67,7 @@ function getErrorMessage(err) {
     }
 
     return (
-        data?.message || err?.message || "Terjadi kesalahan. Silakan coba lagi."
+        data?.message || err?.message || "Ada yang nggak beres. Coba lagi, ya."
     );
 }
 
@@ -144,7 +144,7 @@ async function sendOtp() {
         step.value = "verify";
 
         startCountdown(data?.data?.resend_after || 60);
-        notifyUser("Kode verifikasi berhasil diminta. Periksa WhatsApp Anda.");
+        notifyUser("Kode udah dikirim. Cek WhatsApp kamu, ya.");
     } catch (err) {
         error.value = getErrorMessage(err);
     } finally {
@@ -170,7 +170,7 @@ async function verifyOtp() {
         });
 
         otp.value = "";
-        notifyUser("WhatsApp berhasil terhubung ke Ledger.");
+        notifyUser("Sip, WhatsApp kamu udah terhubung!");
 
         await load();
     } catch (err) {
@@ -194,7 +194,7 @@ async function resendOtp() {
         otp.value = "";
         startCountdown(data?.data?.resend_after || 60);
 
-        notifyUser("Kode verifikasi baru telah diminta.");
+        notifyUser("Kode baru udah dikirim.");
     } catch (err) {
         error.value = getErrorMessage(err);
     } finally {
@@ -220,7 +220,7 @@ async function disconnect() {
         if (timer) clearInterval(timer);
         countdown.value = 0;
 
-        notifyUser("Koneksi WhatsApp berhasil diputuskan.");
+        notifyUser("WhatsApp udah diputus dari Ledger.");
     } catch (err) {
         error.value = getErrorMessage(err);
     } finally {
@@ -237,10 +237,10 @@ function backToPhone() {
 async function copyExample(value) {
     try {
         await navigator.clipboard.writeText(value);
-        notifyUser("Contoh chat disalin.");
+        notifyUser("Contoh chat udah disalin.");
     } catch {
         notifyUser(
-            "Tidak dapat menyalin otomatis. Silakan salin teks manual.",
+            "Gagal nyalin otomatis. Salin manual aja, ya.",
             "error",
         );
     }
@@ -248,7 +248,7 @@ async function copyExample(value) {
 
 function openWhatsApp() {
     if (!whatsappUrl.value) {
-        notifyUser("Nomor bot Ledger belum dikonfigurasi.", "error");
+        notifyUser("Nomor bot Ledger belum diatur.", "error");
         return;
     }
 
@@ -280,8 +280,8 @@ onUnmounted(() => {
             </h1>
 
             <p class="max-w-2xl text-sm leading-6 text-ink-600">
-                Hubungkan nomor WhatsApp Anda untuk mencatat pemasukan,
-                pengeluaran, dan transfer langsung melalui chat.
+                Sambungkan WhatsApp kamu, terus catat pemasukan,
+                pengeluaran, dan transfer cukup lewat chat.
             </p>
         </div>
 
@@ -323,8 +323,8 @@ onUnmounted(() => {
                         <p class="mt-1 text-sm text-ink-600">
                             {{
                                 connected
-                                    ? "Nomor Anda sudah terverifikasi."
-                                    : "Verifikasi nomor untuk mulai menggunakan Ledger melalui WhatsApp."
+                                    ? "Nomor kamu udah terverifikasi."
+                                    : "Verifikasi nomormu dulu biar bisa nyatat lewat WhatsApp."
                             }}
                         </p>
                     </div>
@@ -388,8 +388,8 @@ onUnmounted(() => {
                         </div>
 
                         <p class="text-xs leading-5 text-ink-500">
-                            Gunakan nomor WhatsApp aktif yang dapat menerima
-                            pesan. Format 08..., 628..., atau +628... didukung.
+                            Pakai nomor WhatsApp yang aktif dan bisa terima
+                            pesan. Boleh ditulis 08..., 628..., atau +628....
                         </p>
                     </div>
 
@@ -407,8 +407,8 @@ onUnmounted(() => {
                         <ShieldCheck v-else :size="18" />
                         {{
                             loading
-                                ? "Mengirim kode..."
-                                : "Kirim Kode Verifikasi"
+                                ? "Lagi ngirim kode..."
+                                : "Kirim kode verifikasi"
                         }}
                         <ArrowRight v-if="!loading" :size="17" />
                     </button>
@@ -421,9 +421,8 @@ onUnmounted(() => {
                             class="mt-0.5 shrink-0 text-ink-600"
                         />
                         <p class="text-xs leading-5 text-ink-600">
-                            Ledger menggunakan kode OTP untuk memastikan nomor
-                            WhatsApp tersebut benar-benar berada dalam kendali
-                            Anda.
+                            Kode OTP ini buat mastiin nomor WhatsApp-nya
+                            beneran punya kamu.
                         </p>
                     </div>
                 </div>
@@ -444,10 +443,10 @@ onUnmounted(() => {
                         </div>
 
                         <p class="mt-3 text-sm leading-6 text-ink-600">
-                            Kami telah meminta pengiriman kode 6 digit ke
+                            Kode 6 digit lagi dikirim ke
                             <span class="font-semibold text-ink-900">
                                 {{ formattedPendingPhone }} </span
-                            >. Masukkan kode yang diterima melalui WhatsApp.
+                            >. Masukin kode yang kamu terima di WhatsApp.
                         </p>
                     </div>
 
@@ -474,7 +473,7 @@ onUnmounted(() => {
                         />
 
                         <p class="text-xs text-ink-500">
-                            Kode berlaku selama 10 menit sejak dikirim.
+                            Kodenya berlaku 10 menit sejak dikirim.
                         </p>
                     </div>
 
@@ -535,11 +534,11 @@ onUnmounted(() => {
                             />
                             <div>
                                 <p class="font-semibold text-emerald-900">
-                                    WhatsApp berhasil terhubung
+                                    WhatsApp udah terhubung
                                 </p>
                                 <p class="mt-1 text-sm text-emerald-800">
-                                    Anda sekarang dapat mencatat transaksi
-                                    melalui chat.
+                                    Sekarang kamu bisa nyatat transaksi
+                                    langsung dari chat.
                                 </p>
                             </div>
                         </div>
@@ -569,7 +568,7 @@ onUnmounted(() => {
                         </button>
 
                         <p v-if="!whatsappUrl" class="text-xs text-amber-700">
-                            Nomor bot Ledger belum dikonfigurasi.
+                            Nomor bot Ledger belum diatur.
                         </p>
 
                         <button
@@ -603,8 +602,8 @@ onUnmounted(() => {
                     </div>
 
                     <p class="mb-3 text-xs leading-5 text-ink-600">
-                        Gunakan nama dompet yang sudah dibuat di Ledger. Ketik
-                        bantuan untuk panduan melalui WhatsApp.
+                        Pakai nama dompet yang udah ada di Ledger. Bingung?
+                        Ketik bantuan di WhatsApp.
                     </p>
                     <div class="space-y-3">
                         <div
@@ -670,14 +669,14 @@ onUnmounted(() => {
                     <div class="flex items-center gap-2">
                         <ShieldCheck :size="19" class="text-ink-900" />
                         <h3 class="font-semibold text-ink-900">
-                            Keamanan transaksi
+                            Dicek dulu sebelum disimpan
                         </h3>
                     </div>
 
                     <p class="mt-3 text-sm leading-6 text-ink-600">
-                        Ledger akan meminta konfirmasi sebelum transaksi
-                        disimpan. Parser lokal memproses pesan terlebih dahulu
-                        dan Groq digunakan sebagai fallback bila diperlukan.
+                        Tiap transaksi dari chat bakal ditunjukin dulu buat
+                        kamu cek. Balas 1 buat simpan atau 2 buat batal. Kalau
+                        ada typo dikit, AI bantu memahaminya.
                     </p>
                 </section>
             </aside>

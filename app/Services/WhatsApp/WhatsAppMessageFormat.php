@@ -71,15 +71,17 @@ final class WhatsAppMessageFormat
 
     public static function actions(): string
     {
-        return "Balas *1* untuk simpan · *3* untuk batalkan\n_Draf aktif selama 30 menit._";
+        return "Balas *1* buat simpan · *2* buat batal\n_Aku tunggu 30 menit ya._";
     }
 
-    public static function welcome(): string
+    public static function welcome(?string $name = null): string
     {
-        return self::message('WhatsApp terhubung', '✅ Nomor Anda sudah terverifikasi. Mulai catat transaksi lewat chat.',
-            "*Coba kirim*\n• makan 35rb gopay\n• gaji 5jt masuk bca\n• transfer 100rb bca ke gopay",
-            'Setiap transaksi akan muncul sebagai draf untuk Anda periksa sebelum disimpan.',
-            'Kategori opsional: tambahkan *kategori: Nama Kategori*; ketik *kategori* untuk melihat daftar. Catatan opsional memakai *catatan: ...*. Tanggal bisa memakai *tanggal: kemarin* atau *tanggal: 24-11-2026*; tanpa tanggal, dipakai hari ini.',
-            'Balas *1* untuk simpan atau *3* untuk batalkan. Ketik *bantuan* untuk melihat semua perintah.');
+        $firstName = self::text(strtok(trim($name ?? ''), ' ') ?: '', 40);
+        $greeting = $firstName !== '' ? 'Hai, '.$firstName.'! ' : 'Hai! ';
+
+        return self::message('Udah nyambung ✅', $greeting.'WhatsApp kamu udah terhubung ke Ledger. Habis jajan apa? Ketik aja di sini.',
+            "*Contohnya gini*\n• makan 35rb gopay\n• gaji 5jt masuk bca\n• transfer 100rb bca ke gopay",
+            'Sebelum disimpan, aku tunjukin dulu buat kamu cek. Balas *1* buat simpan atau *2* buat batal.',
+            'Mau pakai kategori, catatan, atau tanggal? Ketik *bantuan* buat lihat semua caranya.');
     }
 }

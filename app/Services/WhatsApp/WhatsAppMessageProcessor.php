@@ -25,6 +25,7 @@ class WhatsAppMessageProcessor
     ];
 
     private const CANCEL = [
+        '2',
         '3',
         'cancel',
         'batal',
@@ -96,7 +97,7 @@ class WhatsAppMessageProcessor
         )->where('status', 'connected')->first();
 
         if (preg_match('/^LINK(?:\s|$)/i', trim($text))) {
-            return WhatsAppMessageFormat::message('Hubungkan WhatsApp', 'Nomor ini belum terhubung ke Ledger.', 'Buka *Pengaturan → WhatsApp* di aplikasi, lalu verifikasi nomor dengan kode OTP untuk mulai mencatat transaksi.');
+            return WhatsAppMessageFormat::message('Hubungkan WhatsApp', 'Nomor ini belum terhubung ke Ledger nih.', 'Buka *Pengaturan → WhatsApp* di aplikasi, terus verifikasi pakai kode OTP. Habis itu kamu bisa langsung nyatat dari sini.');
         }
 
         // A shared WhatsApp inbox can receive ordinary personal chats too.
@@ -116,7 +117,7 @@ class WhatsAppMessageProcessor
             ->first();
 
         if (! $connection) {
-            return WhatsAppMessageFormat::message('Koneksi terputus', 'WhatsApp belum terhubung ke Ledger.', 'Verifikasi ulang nomor melalui *Pengaturan → WhatsApp*, lalu coba lagi.');
+            return WhatsAppMessageFormat::message('Koneksi putus', 'WhatsApp kamu lagi nggak terhubung ke Ledger.', 'Verifikasi ulang lewat *Pengaturan → WhatsApp*, terus coba lagi ya.');
         }
 
         $connection->update([
@@ -160,7 +161,7 @@ class WhatsAppMessageProcessor
             [...self::CONFIRM, ...self::CANCEL],
             true
         )) {
-            return WhatsAppMessageFormat::message('Belum ada transaksi untuk dikonfirmasi', 'Tidak ada transaksi yang menunggu konfirmasi saat ini.', 'Kirim transaksi baru, misalnya *makan 35rb gopay*. Ketik *bantuan* untuk melihat contoh lainnya.');
+            return WhatsAppMessageFormat::message('Nggak ada yang perlu dikonfirmasi', 'Lagi nggak ada transaksi yang nunggu jawabanmu. Kalau tadi udah lewat 30 menit, kirim ulang aja transaksinya.', 'Misalnya *makan 35rb gopay*. Contoh lain ada di *bantuan*.');
         }
 
         return $this->draft(
@@ -181,13 +182,13 @@ class WhatsAppMessageProcessor
 
         $draft = $this->parser->parse($user, $text);
         if ($draft['ambiguous_account'] ?? false) {
-            return WhatsAppMessageFormat::message('Periksa nama dompet', 'Pesan menyebut lebih dari satu dompet, jadi transaksinya belum dibuat.', 'Pemasukan atau pengeluaran memakai satu dompet. Untuk memindahkan saldo, tulis *transfer 50rb bca ke gopay*.');
+            return WhatsAppMessageFormat::message('Dompetnya yang mana?', 'Ada lebih dari satu dompet di pesanmu, jadi belum aku catat.', 'Pemasukan atau pengeluaran cukup pakai satu dompet. Kalau mau mindahin saldo, tulis *transfer 50rb bca ke gopay*.');
         }
         if (! empty($draft['date_error'])) {
-            return WhatsAppMessageFormat::message('Format tanggal belum dikenali', 'Tanggal “'.WhatsAppMessageFormat::text($draft['date_error']).'” belum bisa dibaca.', 'Gunakan *tanggal: hari ini*, *tanggal: kemarin*, *tanggal: 24-11-2026*, atau *tanggal: 2026-11-24*.');
+            return WhatsAppMessageFormat::message('Tanggalnya belum kebaca', 'Tanggal “'.WhatsAppMessageFormat::text($draft['date_error']).'” belum bisa aku baca.', 'Pakai *tanggal: hari ini*, *tanggal: kemarin*, *tanggal: 24-11-2026*, atau *tanggal: 2026-11-24* ya.');
         }
         if (empty($draft['amount']) && preg_match('/\d/u', $text)) {
-            return WhatsAppMessageFormat::message('Nominal belum terbaca', 'Tulis satu nominal positif agar transaksi bisa dicatat.', 'Contoh: *35000*, *35rb*, atau *50.000,50*. Kirim ulang transaksi; saldo belum berubah.');
+            return WhatsAppMessageFormat::message('Nominalnya belum kebaca', 'Tulis satu nominal ya, misalnya *35rb*, *35000*, atau *50.000,50*.', 'Kirim ulang aja. Tenang, belum ada yang kecatat.');
         }
 
         /*
@@ -241,7 +242,7 @@ class WhatsAppMessageProcessor
         }
 
         if (($draft['category_requested'] ?? null) !== null && $draft['type'] === 'transfer') {
-            return WhatsAppMessageFormat::message('Kategori tidak diperlukan', 'Transfer antar-dompet tidak memakai kategori.', 'Contoh: *transfer 50rb bca ke gopay*.');
+            return WhatsAppMessageFormat::message('Transfer nggak perlu kategori', 'Transfer antar-dompet nggak pakai kategori, jadi hapus aja bagian *kategori:*-nya.', 'Contoh: *transfer 50rb bca ke gopay*.');
         }
 
         /*
@@ -279,13 +280,13 @@ class WhatsAppMessageProcessor
                 ->map(fn ($name) => WhatsAppMessageFormat::text($name))
                 ->implode(', ');
 
-            return WhatsAppMessageFormat::message('Kategori belum cocok', '“'.WhatsAppMessageFormat::text($draft['category_requested']).'” tidak ditemukan untuk '.$typeLabel.'.',
-                $categoryNames !== '' ? 'Pilih salah satu kategori: '.$categoryNames.'.' : 'Belum ada kategori untuk jenis transaksi ini. Tambahkan kategori di aplikasi Ledger.',
-                'Kirim ulang dengan format *kategori: [nama persis]*. Ketik *kategori* untuk melihat daftar kategori.');
+            return WhatsAppMessageFormat::message('Kategori belum cocok', '“'.WhatsAppMessageFormat::text($draft['category_requested']).'” nggak ada di kategori '.$typeLabel.' kamu.',
+                $categoryNames !== '' ? 'Pilih salah satu: '.$categoryNames.'.' : 'Kamu belum punya kategori '.$typeLabel.'. Bikin dulu di aplikasi Ledger ya.',
+                'Kirim ulang pakai *kategori: [nama persis]*. Daftar lengkapnya ada di perintah *kategori*.');
         }
 
         if (empty($draft['amount']) && empty($draft['account_id'])) {
-            return WhatsAppMessageFormat::message('Pesan belum dikenali', 'Aku belum menemukan perintah atau detail transaksi yang bisa diproses.', 'Ketik *bantuan* untuk panduan, atau coba *makan 35rb gopay*.');
+            return WhatsAppMessageFormat::message('Hmm, belum nangkep', 'Aku belum nangkep maksudnya 🤔', 'Coba tulis kayak *makan 35rb gopay*, atau ketik *bantuan* buat lihat contohnya.');
         }
 
         if (
@@ -299,7 +300,7 @@ class WhatsAppMessageProcessor
                 $match
             )
         ) {
-            return WhatsAppMessageFormat::message('Dompet belum ditemukan', '“'.WhatsAppMessageFormat::text(trim($match[1])).'” belum cocok dengan nama dompet terdaftar.', 'Ketik *dompet* untuk melihat daftar. Jika tadi ada typo, kirim ulang dengan ejaan yang benar.');
+            return WhatsAppMessageFormat::message('Dompetnya nggak ketemu', 'Aku nggak nemu dompet bernama “'.WhatsAppMessageFormat::text(trim($match[1])).'”.', 'Ketik *dompet* buat lihat namanya, terus kirim ulang ya.');
         }
 
         $payload = $this->payload($draft);
@@ -313,7 +314,7 @@ class WhatsAppMessageProcessor
         );
 
         if ($validator->fails()) {
-            return WhatsAppMessageFormat::message('Detail transaksi perlu diperiksa', 'Nominal, tanggal, kategori, atau dompet belum valid. Belum ada transaksi yang disimpan.', "*Contoh format*\n• makan 35rb gopay\n• gaji 5jt masuk bca\n• transfer 50rb bca ke gopay", 'Ketik *dompet* untuk melihat nama dompet aktif.');
+            return WhatsAppMessageFormat::message('Ada detail yang belum pas', 'Nominal, tanggal, kategori, atau dompetnya belum valid, jadi belum aku catat.', "*Coba tulis kayak gini*\n• makan 35rb gopay\n• gaji 5jt masuk bca\n• transfer 50rb bca ke gopay", 'Nama dompetmu bisa dicek lewat *dompet*.');
         }
 
         $account = $accounts->firstWhere(
@@ -333,7 +334,7 @@ class WhatsAppMessageProcessor
                 && ! $target
             )
         ) {
-            return WhatsAppMessageFormat::message('Dompet tidak tersedia', 'Dompet pada pesan ini sudah tidak aktif di Ledger.', 'Ketik *dompet* untuk melihat dompet aktif, lalu kirim ulang transaksi.');
+            return WhatsAppMessageFormat::message('Dompetnya udah nggak aktif', 'Dompet di pesan ini udah nggak aktif di Ledger.', 'Ketik *dompet* buat lihat yang masih aktif, terus kirim ulang ya.');
         }
 
         $draft['category_name'] = $payload['category_id'] ? $user->categories()->find($payload['category_id'])?->name : null;
@@ -346,7 +347,7 @@ class WhatsAppMessageProcessor
             'expires_at' => now()->addMinutes(30),
         ]);
 
-        return WhatsAppMessageFormat::message('Cek transaksi', 'Periksa ringkasan ini sebelum disimpan.', WhatsAppMessageFormat::details($draft), WhatsAppMessageFormat::actions());
+        return WhatsAppMessageFormat::message('Udah bener?', 'Cek dulu sebelum aku simpan ya.', WhatsAppMessageFormat::details($draft), WhatsAppMessageFormat::actions());
     }
 
     /*
@@ -428,11 +429,11 @@ class WhatsAppMessageProcessor
         if (in_array($command, self::CANCEL, true)) {
             $this->clear($session);
 
-            return WhatsAppMessageFormat::message('Transaksi dibatalkan', 'Draf dihapus. Tidak ada transaksi yang disimpan dan saldo tetap.', 'Kirim transaksi baru kapan saja untuk mulai lagi.');
+            return WhatsAppMessageFormat::message('Oke, dibatalin', 'Transaksinya nggak dicatat, saldo kamu tetap aman.', 'Kirim transaksi baru kapan aja.');
         }
 
         if (! in_array($command, self::CONFIRM, true)) {
-            return WhatsAppMessageFormat::message('Draf masih menunggu', 'Periksa transaksi yang terakhir dikirim.', 'Balas *1* untuk simpan atau *3* untuk batalkan. Untuk mengubah detail, batalkan lalu kirim ulang transaksi.');
+            return WhatsAppMessageFormat::message('Masih ada yang nunggu', 'Transaksi terakhirmu belum dijawab nih 👆', 'Balas *1* buat simpan atau *2* buat batal dulu ya. Mau ubah detail? Batalin, terus kirim ulang.');
         }
 
         $payload = $this->payload(
@@ -463,7 +464,7 @@ class WhatsAppMessageProcessor
         ) {
             $this->clear($session);
 
-            return WhatsAppMessageFormat::message('Draf perlu diperbarui', 'Detail transaksi tidak valid atau dompet telah berubah. Saldo belum diubah.', 'Kirim ulang transaksi dengan detail terbaru. Ketik *dompet* untuk melihat dompet aktif.');
+            return WhatsAppMessageFormat::message('Perlu dikirim ulang', 'Detailnya udah nggak valid, mungkin dompetnya berubah. Saldo kamu belum berubah.', 'Kirim ulang transaksinya ya. Cek nama dompet lewat *dompet*.');
         }
 
         $transaction = $this->transactions
@@ -474,7 +475,7 @@ class WhatsAppMessageProcessor
 
         $this->clear($session);
 
-        return WhatsAppMessageFormat::message('Transaksi tersimpan',
+        return WhatsAppMessageFormat::message('Beres, udah kecatat ✅',
             WhatsAppMessageFormat::details([
                 'type' => $transaction->type, 'amount' => $transaction->amount,
                 'account_name' => $transaction->account?->name,
@@ -482,7 +483,7 @@ class WhatsAppMessageProcessor
                 'category_name' => $transaction->category?->name,
                 'date' => $transaction->date->toDateString(), 'note' => $transaction->note,
             ]),
-            'Saldo dompet sudah diperbarui. Ketik *dompet* untuk melihat saldo terbaru.');
+            'Saldo dompetmu ikut ke-update. Mau cek? Ketik *dompet*.');
     }
 
     private function payload(array $draft): array

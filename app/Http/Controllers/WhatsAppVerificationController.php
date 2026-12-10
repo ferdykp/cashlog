@@ -60,7 +60,7 @@ class WhatsAppVerificationController extends Controller
 
         if ($current && $current->phone_number === $phone) {
             throw ValidationException::withMessages([
-                'phone_number' => 'Nomor ini sudah terhubung ke akun Anda.',
+                'phone_number' => 'Nomor ini udah terhubung ke akunmu.',
             ]);
         }
 
@@ -103,8 +103,8 @@ class WhatsAppVerificationController extends Controller
         ]);
 
         $message = WhatsAppMessageFormat::message('Kode verifikasi',
-            '*'.$code.'*', 'Berlaku selama 10 menit. Masukkan kode ini di aplikasi Ledger.',
-            'Jangan bagikan kode ini kepada siapa pun. Jika Anda tidak meminta kode, abaikan pesan ini.');
+            '*'.$code.'*', 'Berlaku 10 menit. Masukkan kode ini di aplikasi Ledger.',
+            'Jangan kasih kode ini ke siapa pun, termasuk yang ngaku dari Ledger. Kalau kamu nggak minta kode, abaikan aja pesan ini.');
 
         try {
             $sent = $provider->sendText($phone, $message);
@@ -203,7 +203,7 @@ class WhatsAppVerificationController extends Controller
             });
 
         } catch (UniqueConstraintViolationException $exception) {
-            throw ValidationException::withMessages(['code' => 'Nomor ini baru saja dihubungkan ke akun lain. Gunakan nomor lain atau periksa koneksi Anda.']);
+            throw ValidationException::withMessages(['code' => 'Nomor ini baru aja dihubungkan ke akun lain. Pakai nomor lain atau cek koneksimu, ya.']);
         }
 
         if (isset($result['error'])) {
@@ -214,7 +214,7 @@ class WhatsAppVerificationController extends Controller
 
         // Kirim setelah transaksi database commit; kegagalan pesan tidak membatalkan verifikasi.
         try {
-            $provider->sendText($result['phone'], WhatsAppMessageFormat::welcome());
+            $provider->sendText($result['phone'], WhatsAppMessageFormat::welcome($user->name));
         } catch (\Throwable $e) {
             report($e);
         }

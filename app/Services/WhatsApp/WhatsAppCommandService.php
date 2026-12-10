@@ -29,9 +29,9 @@ class WhatsAppCommandService
             $kindLabel = $categoryType === 'expense' ? 'pengeluaran' : 'pemasukan';
 
             if ($categories->isEmpty()) {
-                $description = $categoryType ? 'Belum ada kategori '.$kindLabel.'.' : 'Belum ada kategori pemasukan atau pengeluaran.';
+                $description = $categoryType ? 'Kamu belum punya kategori '.$kindLabel.'.' : 'Kamu belum punya kategori sama sekali.';
 
-                return WhatsAppMessageFormat::message('Kategori '.($categoryType ? $kindLabel : 'tersedia'), $description, 'Tambahkan kategori di aplikasi Ledger, lalu gunakan *kategori: Nama Kategori* saat mencatat transaksi.');
+                return WhatsAppMessageFormat::message('Kategori '.($categoryType ? $kindLabel : 'kamu'), $description, 'Bikin dulu di menu *Kategori* di aplikasi Ledger, terus tambahin *kategori: Nama Kategori* waktu nyatat.');
             }
 
             $expense = $categories->where('type', 'expense')
@@ -49,38 +49,38 @@ class WhatsAppCommandService
                 $sections[] = '*Pemasukan*'.($income !== '' ? "\n".$income : "\nBelum ada kategori.");
             }
             if ($categoryType === null) {
-                $sections[] = 'Transfer antar-dompet tidak memakai kategori.';
+                $sections[] = 'Transfer antar-dompet nggak perlu kategori.';
             }
-            $sections[] = 'Gunakan nama persis dari daftar dan letakkan kategori di akhir. Catatan boleh ditulis sebelumnya: *makan 35rb gopay catatan: makan siang kategori: [nama kategori]*.';
+            $sections[] = 'Tulis namanya persis kayak di daftar, dan taruh di paling akhir. Contoh: *makan 35rb gopay catatan: makan siang kategori: [nama kategori]*.';
 
-            return WhatsAppMessageFormat::message('Kategori '.($categoryType ? $kindLabel : 'tersedia'), ...$sections);
+            return WhatsAppMessageFormat::message('Kategori '.($categoryType ? $kindLabel : 'kamu'), ...$sections);
         }
         $accounts = fn () => $user->accounts()->where('is_archived', false)->orderBy('name');
         if ($command === 'dompet') {
             $query = $accounts();
             $count = (clone $query)->count();
             if (! $count) {
-                return WhatsAppMessageFormat::message('Dompet Anda', 'Belum ada dompet aktif.', 'Tambahkan dompet melalui menu *Akun & Dompet* di aplikasi Ledger.');
+                return WhatsAppMessageFormat::message('Dompet kamu', 'Kamu belum punya dompet aktif.', 'Tambahin dulu lewat menu *Dompet* di aplikasi Ledger ya.');
             }
             $total = (clone $query)->sum('balance');
             $lines = $query->limit(20)->get()->map(fn ($account) => '💳 *'.WhatsAppMessageFormat::text($account->name)."*\n".WhatsAppMessageFormat::money($account->balance))->implode("\n\n");
 
-            return WhatsAppMessageFormat::message('Dompet Anda', $lines,
-                '*Total saldo aktif: '.WhatsAppMessageFormat::money($total).'*',
-                $count > 20 ? 'Menampilkan 20 dari '.$count.' dompet. Lihat seluruh daftar di aplikasi Ledger.' : '',
-                'Ketik *saldo [nama dompet]* untuk melihat saldo satu dompet.');
+            return WhatsAppMessageFormat::message('Dompet kamu', $lines,
+                '*Total saldo: '.WhatsAppMessageFormat::money($total).'*',
+                $count > 20 ? 'Ini baru 20 dari '.$count.' dompet. Daftar lengkapnya ada di aplikasi Ledger.' : '',
+                'Mau cek satu dompet aja? Ketik *saldo [nama dompet]*.');
         }
         if (preg_match('/^saldo(?:\s+(.+))?$/u', $command, $matches)) {
             $name = trim($matches[1] ?? '');
             if ($name === '') {
-                return WhatsAppMessageFormat::message('Cek saldo', 'Sertakan nama dompet yang ingin dilihat.', "Contoh: *saldo bca*\nKetik *dompet* untuk melihat nama dompet Anda.");
+                return WhatsAppMessageFormat::message('Cek saldo', 'Dompet yang mana nih?', "Contoh: *saldo bca*\nLupa namanya? Ketik *dompet*.");
             }
             $account = $accounts()->get(['name', 'balance'])->first(fn ($item) => Str::lower(trim(preg_replace('/\s+/u', ' ', $item->name))) === $name);
             if (! $account) {
-                return WhatsAppMessageFormat::message('Dompet tidak ditemukan', 'Nama “'.WhatsAppMessageFormat::text($name).'” tidak cocok dengan dompet aktif Anda.', 'Ketik *dompet*, lalu gunakan nama yang tertera.');
+                return WhatsAppMessageFormat::message('Dompetnya nggak ketemu', 'Aku nggak nemu dompet bernama “'.WhatsAppMessageFormat::text($name).'”.', 'Ketik *dompet* buat lihat namanya, terus coba lagi ya.');
             }
 
-            return WhatsAppMessageFormat::message('Saldo '.WhatsAppMessageFormat::text($account->name), '💳 *'.WhatsAppMessageFormat::money($account->balance).'*', 'Dihitung dari transaksi yang tercatat di Ledger.');
+            return WhatsAppMessageFormat::message('Saldo '.WhatsAppMessageFormat::text($account->name), '💳 *'.WhatsAppMessageFormat::money($account->balance).'*', 'Sesuai transaksi yang udah kamu catat di Ledger.');
         }
         if (preg_match('/^ringkasan\s+(hari ini|bulan ini)$/u', $command, $matches)) {
             $today = WhatsAppMessageFormat::today();
@@ -97,13 +97,13 @@ class WhatsAppCommandService
             return WhatsAppMessageFormat::message('Ringkasan '.$matches[1],
                 $daily ? WhatsAppMessageFormat::date($today->toDateString()) : $today->locale('id')->translatedFormat('F Y'),
                 '📈 Pemasukan: *'.WhatsAppMessageFormat::money($income)."*\n📉 Pengeluaran: *".WhatsAppMessageFormat::money($expense)."*\n➖ Selisih: *".WhatsAppMessageFormat::money(DecimalMath::subtract($income, $expense)).'*',
-                $count ? $count.' transaksi tercatat.' : 'Belum ada transaksi pada periode ini.',
-                '_Transfer antar-dompet tidak dihitung. Selisih periode bukan saldo dompet._');
+                $count ? 'Ada '.$count.' transaksi yang kecatat.' : 'Belum ada transaksi di periode ini.',
+                '_Transfer antar-dompet nggak dihitung. Selisih ini beda sama saldo dompet ya._');
         }
         if (in_array($command, ['riwayat', 'riwayat transaksi', 'transaksi terakhir', '5 transaksi terakhir'], true)) {
             $transactions = $user->transactions()->with(['account:id,name', 'relatedAccount:id,name'])->orderByDesc('date')->orderByDesc('id')->limit(5)->get();
             if ($transactions->isEmpty()) {
-                return WhatsAppMessageFormat::message('Transaksi terakhir', 'Belum ada transaksi yang tercatat.', 'Ketik *bantuan* untuk mulai mencatat.');
+                return WhatsAppMessageFormat::message('Transaksi terakhir', 'Belum ada transaksi yang kecatat.', 'Ketik *bantuan* buat mulai nyatat.');
             }
             $lines = $transactions->map(function ($tx, $index) {
                 $type = match ($tx->type) {
@@ -118,7 +118,7 @@ class WhatsAppCommandService
                     .($tx->note ? "\n".WhatsAppMessageFormat::text($tx->note, 100) : '');
             })->implode("\n\n");
 
-            return WhatsAppMessageFormat::message('Transaksi terakhir', $lines, 'Lihat atau ubah detail melalui menu *Transaksi* di aplikasi Ledger.');
+            return WhatsAppMessageFormat::message('Transaksi terakhir', $lines, 'Mau lihat atau ubah detailnya? Buka menu *Aktivitas* di aplikasi Ledger.');
         }
 
         return null;
@@ -141,10 +141,10 @@ class WhatsAppCommandService
 
     public function help(): string
     {
-        return WhatsAppMessageFormat::message('Panduan WhatsApp', 'Catat transaksi, cek saldo, dan pantau ringkasan keuangan langsung lewat chat.',
-            "*🧾 Catat transaksi*\n• Pengeluaran: makan 35rb gopay\n• Dengan kategori: makan 35rb gopay kategori: [nama kategori]\n• Dengan catatan dan tanggal: makan 35rb gopay catatan: makan siang kategori: [nama kategori] tanggal: 24-11-2026\n• Pemasukan: gaji 5jt masuk bca\n• Transfer: transfer 100rb bca ke gopay",
-            "*📊 Pantau keuangan*\n• dompet\n• saldo bca\n• kategori / kategori pengeluaran / kategori pemasukan\n• ringkasan hari ini\n• ringkasan bulan ini\n• riwayat",
-            "*✅ Periksa sebelum menyimpan*\nSetiap transaksi muncul sebagai draf. Balas *1* untuk simpan atau *3* untuk batalkan. Draf aktif 30 menit.\nUntuk pemasukan/pengeluaran, AI dapat membantu memahami typo ringan pada deskripsi, dompet, atau kategori jika tersedia. Transfer diproses dengan aturan tetap. Pastikan detail draf sudah benar.\nUntuk mengubah detail, batalkan draf lalu kirim ulang transaksi.",
-            'Ganti [nama kategori] dengan nama persis dari perintah *kategori*. Catatan opsional memakai *catatan: ...*. Tanggal opsional: *tanggal: hari ini*, *tanggal: kemarin*, *tanggal: 24-11-2026*, atau *tanggal: 2026-11-24*. Tanpa tanggal, transaksi memakai hari ini. Nominal: *50rb*, *50k*, *50000*, atau *1,5jt*.');
+        return WhatsAppMessageFormat::message('Panduan WhatsApp', 'Semua bisa langsung dari chat: catat transaksi, cek saldo, sampai lihat ringkasan.',
+            "*🧾 Catat transaksi*\n• Pengeluaran: makan 35rb gopay\n• Pemasukan: gaji 5jt masuk bca\n• Transfer: transfer 100rb bca ke gopay\n• Pakai kategori: makan 35rb gopay kategori: [nama kategori]\n• Lengkap: makan 35rb gopay catatan: makan siang kategori: [nama kategori] tanggal: kemarin",
+            "*📊 Cek keuangan*\n• dompet\n• saldo bca\n• kategori / kategori pengeluaran / kategori pemasukan\n• ringkasan hari ini\n• ringkasan bulan ini\n• riwayat",
+            "*✅ Dicek dulu sebelum disimpan*\nTiap transaksi aku tunjukin dulu. Balas *1* buat simpan atau *2* buat batal, aku tunggu 30 menit. Ada yang salah? Batalin aja, terus kirim ulang.\nTypo dikit di pemasukan atau pengeluaran biasanya masih aku pahami. Kalau transfer, tulis nama dompetnya persis ya.",
+            "*💡 Tips*\n• [nama kategori] = nama persis dari perintah *kategori*\n• Tanggal: *tanggal: hari ini*, *tanggal: kemarin*, *tanggal: 24-11-2026*, atau *tanggal: 2026-11-24*. Kalau nggak ditulis, aku pakai hari ini.\n• Nominal: *50rb*, *50k*, *50000*, atau *1,5jt*");
     }
 }
