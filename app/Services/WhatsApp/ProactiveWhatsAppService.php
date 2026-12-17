@@ -4,6 +4,7 @@ namespace App\Services\WhatsApp;
 
 use App\Jobs\SendProactiveWhatsAppMessage;
 use App\Models\Asset;
+use App\Models\BillPayment;
 use App\Models\Budget;
 use App\Models\Category;
 use App\Models\Debt;
@@ -129,13 +130,38 @@ class ProactiveWhatsAppService
         $bills = $user->bills()->where('status', 'active')->where('reminder_enabled', true)->where('auto_pay_enabled', false)
             ->whereDate('due_date', '>=', $today->toDateString())->whereDate('due_date', '<=', $tomorrow)->orderBy('due_date')->limit(8)->get();
         $debts = $user->debts()->where('status', 'open')->whereDate('due_date', '>=', $today->toDateString())->whereDate('due_date', '<=', $tomorrow)->limit(8)->get();
-        if ($bills->isEmpty() && $debts->isEmpty()) {
+        // Tagihan auto-pay: kabari sehari sebelumnya (dan peringatkan bila saldo kurang), lalu hasil potongan hari ini.
+        $autoBills = $user->bills()->where('status', 'active')->where('reminder_enabled', true)->where('auto_pay_enabled', true)
+            ->whereDate('due_date', $tomorrow)->with('autoPayAccount:id,name,balance')->orderBy('due_date')->limit(8)->get();
+        $payments = BillPayment::where('user_id', $user->id)->where('attempted_at', '>=', $today->startOfDay())
+            ->whereHas('bill', fn ($q) => $q->where('reminder_enabled', true))
+            ->with(['bill:id,name', 'account:id,name'])->orderBy('id')->limit(8)->get();
+        if ($bills->isEmpty() && $debts->isEmpty() && $autoBills->isEmpty() && $payments->isEmpty()) {
             return null;
         }
         $when = fn ($date) => $date->format('Y-m-d') === $today->toDateString() ? 'hari ini' : 'besok';
         $sections = ['Biar gak kelewat:'];
         if ($bills->isNotEmpty()) {
             $sections[] = "*Tagihan*\n".$bills->map(fn ($b) => '• '.WhatsAppMessageFormat::text($b->name).' · '.WhatsAppMessageFormat::money($b->amount).' ('.$when($b->due_date).')')->implode("\n");
+        }
+        if ($payments->isNotEmpty()) {
+            $sections[] = "*Pembayaran otomatis hari ini*\n".$payments->map(function ($p) {
+                $name = WhatsAppMessageFormat::text($p->bill?->name).' · '.WhatsAppMessageFormat::money($p->amount);
+
+                return match ($p->status) {
+                    'paid' => '✅ '.$name.' sudah terpotong dari '.WhatsAppMessageFormat::text($p->account?->name),
+                    'insufficient_balance' => '⚠️ '.$name.' belum terpotong: saldo '.WhatsAppMessageFormat::text($p->account?->name).' kurang. Isi saldo, nanti dicoba lagi.',
+                    default => '⚠️ '.$name.' belum terpotong: dompet pembayaran nggak tersedia. Pilih dompet aktif di pengaturan tagihan.',
+                };
+            })->implode("\n");
+        }
+        if ($autoBills->isNotEmpty()) {
+            $sections[] = "*Dipotong otomatis besok*\n".$autoBills->map(function ($b) {
+                $account = $b->autoPayAccount;
+                $warn = ! $account || DecimalMath::compare((string) $account->balance, (string) $b->amount) < 0 ? ' ⚠️ saldo belum cukup' : '';
+
+                return '• '.WhatsAppMessageFormat::text($b->name).' · '.WhatsAppMessageFormat::money($b->amount).' dari '.WhatsAppMessageFormat::text($account?->name ?? 'dompet belum dipilih').$warn;
+            })->implode("\n");
         }
         if ($debts->isNotEmpty()) {
             $sections[] = "*Utang-piutang*\n".$debts->map(fn ($d) => '• '.($d->direction === Debt::RECEIVABLE ? WhatsAppMessageFormat::text($d->person_name).' bayar ke kamu ' : 'Kamu bayar ke '.WhatsAppMessageFormat::text($d->person_name).' ').WhatsAppMessageFormat::money($d->remaining_amount).' ('.$when($d->due_date).')')->implode("\n");

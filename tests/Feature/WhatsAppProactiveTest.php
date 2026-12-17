@@ -86,6 +86,25 @@ class WhatsAppProactiveTest extends TestCase
         $this->assertDatabaseHas('whatsapp_proactive_messages', ['user_id' => $user->id, 'kind' => 'due_reminder', 'status' => 'sent']);
     }
 
+    public function test_auto_pay_bills_are_announced_the_day_before_and_confirmed_after_payment(): void
+    {
+        $user = $this->connectedUser();
+        $account = $user->accounts()->create(['name' => 'BCA', 'type' => 'bank', 'balance' => '100000']);
+        $today = CarbonImmutable::now('Asia/Jakarta');
+        $common = ['frequency' => 'monthly', 'status' => 'active', 'auto_pay_enabled' => true, 'auto_pay_account_id' => $account->id];
+        $user->bills()->create($common + ['name' => 'Wifi', 'amount' => '350000', 'due_date' => $today->addDay()->toDateString()]);
+        $paid = $user->bills()->create($common + ['name' => 'Netflix', 'amount' => '50000', 'due_date' => $today->addMonth()->toDateString()]);
+        $paid->payments()->create(['user_id' => $user->id, 'account_id' => $account->id, 'scheduled_for' => $today->toDateString(), 'amount' => '50000', 'status' => 'paid', 'attempted_at' => now('Asia/Jakarta')]);
+        $failed = $user->bills()->create($common + ['name' => 'Listrik', 'amount' => '500000', 'due_date' => $today->addMonth()->toDateString()]);
+        $failed->payments()->create(['user_id' => $user->id, 'account_id' => $account->id, 'scheduled_for' => $today->toDateString(), 'amount' => '500000', 'status' => 'insufficient_balance', 'attempted_at' => now('Asia/Jakarta')]);
+
+        $text = app(ProactiveWhatsAppService::class)->dueReminder($user);
+
+        $this->assertStringContainsString('Wifi · Rp350.000 dari BCA ⚠️ saldo belum cukup', $text);
+        $this->assertStringContainsString('✅ Netflix · Rp50.000 sudah terpotong dari BCA', $text);
+        $this->assertStringContainsString('⚠️ Listrik · Rp500.000 belum terpotong', $text);
+    }
+
     public function test_preferences_api_and_stop_command(): void
     {
         $user = $this->connectedUser();
