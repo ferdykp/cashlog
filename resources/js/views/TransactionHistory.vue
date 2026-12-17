@@ -606,7 +606,7 @@ async function handleDelete() {
     .activity-row:hover .activity-actions, .activity-row:focus-within .activity-actions { opacity: 1; }
 }
 
-.activity-calendar { overflow: hidden; border: 1px solid var(--line); border-radius: 24px; background: var(--surface); }
+.activity-calendar { overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .activity-calendar-toolbar { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line-2); }
 .activity-calendar-toolbar h2 { margin: 0; text-align: center; text-transform: capitalize; font-family: var(--ff-display); font-size: 16px; font-weight: 600; }
 .activity-calendar-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line-2); }

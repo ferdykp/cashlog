@@ -3,14 +3,14 @@ import { compareDecimal, subtractDecimal } from "@/utils/decimal";
 import { formatRupiah } from "@/utils/formatters";
 
 const WALLET_THEMES = {
-    green: { bg: "var(--grad-green)", ring: "#C4F25A", sub: "#CFE9E0" },
+    green: { bg: "var(--grad-green)", ring: "#efe6d2", sub: "#CFE9E0" },
     blue: { bg: "var(--grad-blue)", ring: "#9CC3E0", sub: "#D3E6F5" },
     amber: { bg: "var(--grad-amber)", ring: "#FFD772", sub: "#F2E0C2" },
-    slate: { bg: "var(--grad-slate)", ring: "#C4F25A", sub: "#B9C0CA" },
-    olive: { bg: "var(--grad-olive)", ring: "#D8FA8C", sub: "#E1EFC4" },
-    plum: { bg: "var(--grad-plum)", ring: "#D9C2FF", sub: "#E6DAF5" },
+    slate: { bg: "var(--grad-slate)", ring: "#efe6d2", sub: "#B9C0CA" },
+    olive: { bg: "var(--grad-olive)", ring: "#f7f0e0", sub: "#E1EFC4" },
+    clay: { bg: "var(--grad-clay)", ring: "#FFB89A", sub: "#F2D9CC" },
 };
-const BY_TYPE = { bank: ["green", "plum", "blue"], ewallet: ["blue", "plum", "green"], cash: ["amber"], credit_card: ["slate"], investment: ["olive"] };
+const BY_TYPE = { bank: ["green", "clay", "blue"], ewallet: ["blue", "clay", "green"], cash: ["amber"], credit_card: ["slate"], investment: ["olive"] };
 
 /** CSS variables for a wallet card: type picks the family, repeats rotate within it. */
 export function walletStyle(type, repeat = 0) {

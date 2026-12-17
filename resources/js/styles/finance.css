@@ -164,7 +164,7 @@
     gap: 14px;
     padding: 16px;
     border: 1px solid var(--color-line-200);
-    border-radius: 20px;
+    border-radius: 16px;
     color: var(--color-ink-900);
     background: var(--color-paper-0);
     text-align: left;
@@ -933,7 +933,7 @@
     margin: 0;
     padding: 17px;
     border: 1px solid var(--color-line-200);
-    border-radius: 20px;
+    border-radius: 16px;
     color: var(--color-ink-900);
     background: var(--color-paper-0);
     text-align: left;
@@ -1416,18 +1416,16 @@
     color: var(--ink);
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 20px;
+    border-radius: 16px;
     box-shadow: var(--shadow-glass);
-    backdrop-filter: blur(var(--blur-glass)) saturate(1.45);
-    -webkit-backdrop-filter: blur(var(--blur-glass)) saturate(1.45);
 }
 .planner-card, .goal-summary-card, .asset-summary-card, .goal-list-card, .asset-portfolio-card { color: var(--ink); }
 .home-goal-name { display:flex;align-items:center;gap:10px;margin-top:20px; }
 .goal-glyph { display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:12px;color:var(--positive);background:var(--accent-soft); }
 .home-goal-name b,.home-goal-name small { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .home-goal-name b { color:var(--ink);font-size:13px; }.home-goal-name small { margin-top:4px;color:var(--ink-muted);font-size:11px; }
-.workspace-modal-backdrop { background:var(--overlay);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px); }
-.workspace-modal { max-height:min(88dvh,780px);overflow:auto;padding:22px;border:1px solid var(--line-strong);border-radius:24px;background:var(--surface-raised);color:var(--ink);box-shadow:0 24px 72px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.16);backdrop-filter:blur(28px) saturate(1.6);-webkit-backdrop-filter:blur(28px) saturate(1.6); }
+.workspace-modal-backdrop { background:var(--overlay);; }
+.workspace-modal { max-height:min(88dvh,780px);overflow:auto;padding:22px;border:1px solid var(--line-strong);border-radius: 16px;background:var(--surface-raised);color:var(--ink);box-shadow:0 24px 72px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.16);backdrop-filter:blur(28px) saturate(1.6);-webkit-backdrop-filter:blur(28px) saturate(1.6); }
 .financial-workspace-loading,.shared-workspace-loading { display:grid;gap:16px; }
 .financial-workspace-loading,.shared-workspace-loading { width:100%; }
 @media (prefers-reduced-transparency:reduce) {
@@ -1448,8 +1446,6 @@
     border-color:var(--line);
     border-radius:var(--radius-panel);
     box-shadow:var(--shadow-card);
-    backdrop-filter:blur(16px) saturate(1.25);
-    -webkit-backdrop-filter:blur(16px) saturate(1.25);
 }
 .app-page :is(.surface-card,.bank-panel,.bank-metric-card,.planner-card,.goal-summary-card,.goal-list-card,.goal-detail-card,.asset-summary-card,.asset-portfolio-card,.asset-detail-card,.home-budget,.home-goal,.home-investments,.home-cashflow,.home-activity,.home-daily-brief,.settings-section,.workspace-panel,.account-create-panel,.auth-form-card) { background-color:var(--surface); }
 :is(.surface-card,.bank-panel,.bank-metric-card,.planner-card,.goal-summary-card,.goal-list-card,.goal-detail-card,.asset-summary-card,.asset-portfolio-card,.asset-detail-card,.settings-section,.workspace-panel,.account-create-panel,.auth-form-card) { border-color:var(--line);border-radius:var(--radius-panel);box-shadow:var(--shadow-card); }

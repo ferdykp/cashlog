@@ -274,7 +274,7 @@ async function handleDelete() {
         </section>
 
         <div v-if="isLoading" class="accounts-grid">
-            <div v-for="i in 3" :key="i" class="skeleton-block" style="height: 172px; border-radius: 26px" />
+            <div v-for="i in 3" :key="i" class="skeleton-block" style="height: 172px; border-radius: 16px" />
         </div>
 
         <div v-else-if="!cards.length" class="card card-lg">
@@ -395,6 +395,6 @@ async function handleDelete() {
 .account-item { display: flex; flex-direction: column; gap: 6px; }
 .account-item :deep(.wallet-card) { min-height: 172px; }
 .account-actions { display: flex; align-items: center; gap: 4px; }
-.account-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 172px; border: 1.5px dashed var(--line-strong); border-radius: 26px; background: transparent; color: var(--ink); cursor: pointer; transition: border-color 160ms var(--ease), background-color 160ms var(--ease); }
+.account-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 172px; border: 1.5px dashed var(--line-strong); border-radius: 16px; background: transparent; color: var(--ink); cursor: pointer; transition: border-color 160ms var(--ease), background-color 160ms var(--ease); }
 .account-add:hover { border-color: var(--accent); background: var(--accent-soft); }
 </style>

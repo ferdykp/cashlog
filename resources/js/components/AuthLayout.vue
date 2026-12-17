@@ -1,6 +1,6 @@
 <script setup>
 import BrandMark from "@/components/BrandMark.vue";
-import { Sparkles } from "@lucide/vue";
+import { MessageCircle } from "@lucide/vue";
 </script>
 
 <template>
@@ -16,7 +16,7 @@ import { Sparkles } from "@lucide/vue";
                         <b>Rp 37.858.200</b>
                         <div class="auth-preview-chips mt-3"><span>+Rp 26,1 jt bulan ini</span><span>8 dompet</span></div>
                     </div>
-                    <div class="auth-preview-bubble"><Sparkles /><span>kopi 28rb pakai gopay</span></div>
+                    <div class="auth-preview-bubble"><MessageCircle /><span>kopi 28rb pakai gopay</span></div>
                     <div class="auth-preview-reply">Sip, Rp 28.000 dari GoPay sudah dicatat.</div>
                 </div>
             </div>

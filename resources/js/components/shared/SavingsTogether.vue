@@ -18,7 +18,7 @@ const accountStore = useAccountStore();
 const { accounts } = storeToRefs(accountStore);
 const wallets = computed(() => accounts.value.filter((a) => !a.is_archived && ["cash", "bank", "ewallet"].includes(a.type)));
 
-const tones = ["#C4F25A", "#9CC3E0", "#FFB4A6", "#C9B8F5", "#F2CF63"];
+const tones = ["#efe6d2", "#9CC3E0", "#FFB4A6", "#C9B8F5", "#F2CF63"];
 const memberTone = (userId) => tones[props.workspace.members.findIndex((m) => Number(m.id) === Number(userId)) % tones.length] || tones[0];
 const firstName = (name) => String(name || "").split(" ")[0];
 const meId = computed(() => Number(props.workspace.current_user_id));

@@ -123,7 +123,7 @@ const chartSeries = computed(() => [
 ]);
 const chartOptions = computed(() => {
     const ink = isDark.value ? "#F3F5F7" : "#0B0F0C";
-    const lime = isDark.value ? "#C4F25A" : "#5E9A00";
+    const lime = isDark.value ? "#efe6d2" : "#4a4130";
     const muted = isDark.value ? "#98A1AE" : "#59625B";
     return {
         chart: { type: "line", toolbar: { show: false }, zoom: { enabled: false }, fontFamily: "Inter, sans-serif", parentHeightOffset: 0, animations: { speed: 500 } },
@@ -337,8 +337,8 @@ onUnmounted(() => {
                             </div>
                         </div>
                         <div v-if="accountStore.isLoading && !wallets.length" class="wallet-scroller" aria-hidden="true">
-                            <div class="wallet-slide skeleton-block" style="border-radius: 26px" />
-                            <div class="wallet-slide skeleton-block" style="border-radius: 26px" />
+                            <div class="wallet-slide skeleton-block" style="border-radius: 16px" />
+                            <div class="wallet-slide skeleton-block" style="border-radius: 16px" />
                         </div>
                         <div v-else-if="!wallets.length" class="wallet-empty">
                             <b>Belum ada dompet</b>

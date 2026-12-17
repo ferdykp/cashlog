@@ -96,7 +96,7 @@ const trendOptions = computed(() => {
     return {
         chart: { type: "bar", toolbar: { show: false }, fontFamily: "inherit", foreColor: muted, background: "transparent" },
         // Spending in the soft coral, income in the lime accent, like the rest of the app.
-        colors: [isDark.value ? "#FF8F78" : "#B93A26", isDark.value ? "#C4F25A" : "#5E9A00"],
+        colors: [isDark.value ? "#FF8F78" : "#B93A26", isDark.value ? "#efe6d2" : "#4a4130"],
         dataLabels: { enabled: false },
         plotOptions: { bar: { borderRadius: 6, borderRadiusApplication: "end", columnWidth: "48%" } },
         grid: { borderColor: isDark.value ? "#1F242C" : "#ECEFEA", strokeDashArray: 0 },

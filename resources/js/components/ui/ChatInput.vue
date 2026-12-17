@@ -1,7 +1,7 @@
 <script setup>
 // "Ketik seperti chat": one line, Enter sends. The parent decides what to do.
 import { ref } from "vue";
-import { ArrowUp, LoaderCircle, Sparkles } from "@lucide/vue";
+import { ArrowUp, LoaderCircle, MessageCircle } from "@lucide/vue";
 
 const props = defineProps({
     placeholder: { type: String, default: "Habis jajan apa? Ketik aja di sini" },
@@ -23,7 +23,7 @@ function submit() {
 
 <template>
     <form class="chat-input" role="search" @submit.prevent="submit">
-        <Sparkles class="spark" aria-hidden="true" />
+        <MessageCircle class="spark" aria-hidden="true" />
         <input
             ref="input"
             v-model="model"

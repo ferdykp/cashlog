@@ -163,7 +163,7 @@ onMounted(() => {
 .assets-split div { display: grid; gap: 2px; padding: 8px 10px; border-radius: 14px; background: rgba(255, 255, 255, 0.08); }
 .assets-split dt { font-size: 11px; color: var(--wallet-sub, #cfe9e0); }
 .assets-split dd { margin: 0; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.assets-hero-note { margin: 0; color: #c4f25a; }
+.assets-hero-note { margin: 0; color: #efe6d2; }
 .asset-row { width: 100%; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; gap: 12px; }
 .asset-badge { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 14px; font-size: 13px; font-weight: 700; background: rgba(232, 185, 74, 0.16); color: #e8b94a; }
 .asset-badge[data-kind="rdpu"] { background: rgba(110, 180, 255, 0.16); color: #7cb8ff; }

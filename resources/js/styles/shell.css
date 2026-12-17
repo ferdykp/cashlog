@@ -173,9 +173,7 @@
     align-items: center;
     gap: 12px;
     padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background: color-mix(in srgb, var(--bg) 96%, transparent);
 }
 .topbar-brand .brand-mark {
     width: 36px;
@@ -365,7 +363,7 @@
     align-items: flex-start;
     gap: 2px;
     padding: 14px;
-    border-radius: 20px;
+    border-radius: 16px;
     border: 1px solid var(--line);
     background: var(--surface);
     color: var(--ink);
@@ -444,7 +442,7 @@
     align-items: center;
     gap: 12px;
     padding: 12px;
-    border-radius: 22px;
+    border-radius: 16px;
     background: var(--surface-3);
     border: 1px solid var(--line-strong);
     box-shadow: var(--sh-pop);

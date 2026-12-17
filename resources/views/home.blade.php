@@ -20,7 +20,7 @@
                 <p class="hero-note">Bisa dipasang di HP kayak aplikasi biasa.</p>
             </div>
 
-            <div class="phone" role="img" aria-label="Contoh tampilan Ledger: Total hartamu Rp 37.858.200, kartu dompet BCA dan GoPay, lalu chat kopi 28rb pakai gopay yang langsung dicatat.">
+            <div class="phone">
                 <div class="phone-head" aria-hidden="true">
                     <span class="avatar">R</span>
                     <div><small>Selamat pagi</small><b>Hai, Raka!</b></div>
@@ -34,12 +34,13 @@
                     <div class="wallet green"><small>Bank</small><div><span>BCA Utama</span><b class="money">Rp 26.785.100</b></div></div>
                     <div class="wallet blue"><small>E-wallet</small><div><span>GoPay</span><b class="money">Rp 334.000</b></div></div>
                 </div>
-                <div class="chat" aria-hidden="true">
-                    <span class="bubble-me">
-                        <svg viewBox="0 0 24 24" fill="none"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-                        kopi 28rb pakai gopay
-                    </span>
-                    <span class="bubble-app">Oke, aku catat: Rp 28.000 · Makan &amp; minum · GoPay</span>
+                <div class="chat">
+                    <span class="bubble-me" id="demo-me">kopi 28rb pakai gopay</span>
+                    <span class="bubble-app" id="demo-app" aria-live="polite">Oke, aku catat: Rp 28.000 · Makan &amp; minum · GoPay</span>
+                    <form class="demo-form" id="demo-form">
+                        <input id="demo-input" type="text" maxlength="80" placeholder="Coba ketik: bensin 50rb pakai bca" aria-label="Coba ketik transaksi">
+                        <button type="submit">Kirim</button>
+                    </form>
                 </div>
                 <div class="swipe" aria-hidden="true">
                     <i><svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14m-6-6 6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i>
@@ -141,4 +142,30 @@
         </div>
     </section>
 </main>
+
+<script>
+(function () {
+    var cats = [[/kopi|makan|bakso|nasi|jajan|mie|ayam|resto|minum/, 'Makan & minum'], [/bensin|grab|gojek|ojol|parkir|tol|bus|krl|mrt/, 'Transportasi'], [/listrik|pulsa|wifi|internet|air|token/, 'Tagihan'], [/gaji|bonus|transfer masuk|dapat/, 'Pemasukan'], [/film|nonton|game|spotify|netflix/, 'Hiburan'], [/belanja|beli|shopee|tokopedia|baju/, 'Belanja']];
+    var wallets = [[/gopay/, 'GoPay'], [/ovo/, 'OVO'], [/dana/, 'DANA'], [/bca/, 'BCA'], [/bri/, 'BRI'], [/mandiri/, 'Mandiri'], [/tunai|cash/, 'Tunai']];
+    function amount(t) {
+        var m = t.match(/(\d+(?:[.,]\d+)?)\s*(rb|ribu|k|jt|juta)?/i);
+        if (!m) return null;
+        var n = parseFloat(m[1].replace(',', '.')), u = (m[2] || '').toLowerCase();
+        if (u === 'jt' || u === 'juta') n *= 1e6; else if (u) n *= 1e3; else if (/\.\d{3}/.test(m[1])) n = parseFloat(m[1].replace(/\./g, ''));
+        return Math.round(n);
+    }
+    function pick(list, t, d) { for (var i = 0; i < list.length; i++) if (list[i][0].test(t)) return list[i][1]; return d; }
+    document.getElementById('demo-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var input = document.getElementById('demo-input'), text = input.value.trim();
+        if (!text) return;
+        var low = text.toLowerCase(), n = amount(low);
+        document.getElementById('demo-me').textContent = text;
+        document.getElementById('demo-app').textContent = n
+            ? 'Oke, aku catat: Rp ' + n.toLocaleString('id-ID') + ' · ' + pick(cats, low, 'Lainnya') + ' · ' + pick(wallets, low, 'Tunai')
+            : 'Belum ketemu nominalnya. Coba tulis kayak "kopi 28rb pakai gopay".';
+        input.value = '';
+    });
+})();
+</script>
 @endsection

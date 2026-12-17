@@ -197,7 +197,7 @@
     padding: 20px;
 }
 .card-lg {
-    border-radius: 26px;
+    border-radius: 16px;
 }
 .card-tight {
     padding: 16px;
@@ -240,7 +240,7 @@
     flex-direction: column;
     justify-content: space-between;
     box-sizing: border-box;
-    border-radius: 26px;
+    border-radius: 16px;
     padding: 18px;
     color: #f3f5f7;
     background: var(--wallet-bg, var(--grad-green));
@@ -254,7 +254,7 @@
     width: 200px;
     height: 200px;
     border-radius: 999px;
-    border: 1px solid var(--wallet-ring, #c4f25a);
+    border: 1px solid var(--wallet-ring, #efe6d2);
     box-shadow: 0 0 0 35px transparent, inset 0 0 0 35px transparent;
     opacity: 0.22;
     z-index: -1;
@@ -267,7 +267,7 @@
     width: 130px;
     height: 130px;
     border-radius: 999px;
-    border: 1px solid var(--wallet-ring, #c4f25a);
+    border: 1px solid var(--wallet-ring, #efe6d2);
     opacity: 0.22;
     z-index: -1;
 }
@@ -898,8 +898,6 @@ a.list-row:hover {
     justify-content: center !important;
     padding: 0 !important;
     background: var(--overlay) !important;
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
     overflow-y: auto;
     overscroll-behavior: contain;
     animation: fade-in 220ms var(--ease) both;
@@ -910,7 +908,7 @@ a.list-row:hover {
     overflow-y: auto;
     overscroll-behavior: contain;
     box-sizing: border-box;
-    border-radius: 28px 28px 0 0 !important;
+    border-radius: 16px 28px 0 0 !important;
     background: var(--panel);
     border: 1px solid var(--line);
     border-bottom: 0;
@@ -938,7 +936,7 @@ a.list-row:hover {
     }
     .dialog-backdrop > :first-child {
         width: min(100%, var(--dialog-w, 520px));
-        border-radius: 26px !important;
+        border-radius: 16px !important;
         border-bottom: 1px solid var(--line);
         animation: dialog-in 280ms var(--ease) both;
     }
