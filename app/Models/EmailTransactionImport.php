@@ -12,7 +12,7 @@ class EmailTransactionImport extends Model
         'amount', 'type', 'transaction_date', 'note', 'account_id', 'related_account_id',
         'direction', 'method', 'counterparty_bank_code', 'counterparty_name', 'counterparty_last_four',
         'ai_confidence', 'ai_reason',
-        'status', 'transaction_id', 'review_reason',
+        'status', 'transaction_id', 'review_reason', 'whatsapp_notified_at',
     ];
 
     protected $casts = [

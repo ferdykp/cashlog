@@ -65,7 +65,7 @@ class WhatsAppCommandService
         if (in_array($command, ['rekap', 'rekap mingguan', 'rekap minggu lalu'], true)) {
             return app(ProactiveWhatsAppService::class)->weeklyRecap($user);
         }
-        if (preg_match('/^(stop|matikan|nyalakan|aktifkan|start)\s+(rekap|peringatan|pengingat|notif|notifikasi)$/u', $command, $toggle)) {
+        if (preg_match('/^(stop|matikan|nyalakan|aktifkan|start)\s+(rekap|peringatan|pengingat|email|notif|notifikasi)$/u', $command, $toggle)) {
             return $this->toggleNotifications($user, in_array($toggle[1], ['nyalakan', 'aktifkan', 'start'], true), $toggle[2]);
         }
         if (in_array($command, ['piutang', 'utang', 'utangku', 'hutang'], true)) {
@@ -200,13 +200,15 @@ class WhatsAppCommandService
             'rekap' => ['weekly_recap_enabled'],
             'peringatan' => ['budget_alerts_enabled'],
             'pengingat' => ['due_reminders_enabled'],
-            default => ['weekly_recap_enabled', 'budget_alerts_enabled', 'due_reminders_enabled'],
+            'email' => ['email_imports_enabled'],
+            default => ['weekly_recap_enabled', 'budget_alerts_enabled', 'due_reminders_enabled', 'email_imports_enabled'],
         };
         WhatsAppConnection::where('user_id', $user->id)->update(array_fill_keys($columns, $enable));
         $label = match ($what) {
             'rekap' => 'Rekap mingguan',
             'peringatan' => 'Peringatan anggaran',
             'pengingat' => 'Pengingat jatuh tempo',
+            'email' => 'Konfirmasi transaksi dari email',
             default => 'Semua pesan otomatis',
         };
 
@@ -264,7 +266,7 @@ class WhatsAppCommandService
             "*🧾 Catat transaksi*\n• Pengeluaran: makan 35rb gopay\n• Pemasukan: gaji 5jt masuk bca\n• Transfer: transfer 100rb bca ke gopay\n• Pakai kategori: makan 35rb gopay kategori: [nama kategori]\n• Lengkap: makan 35rb gopay catatan: makan siang kategori: [nama kategori] tanggal: kemarin",
             "*📊 Cek keuangan*\n• dompet\n• saldo bca\n• kategori / kategori pengeluaran / kategori pemasukan\n• ringkasan hari ini\n• ringkasan bulan ini\n• riwayat",
             "*🤝 Patungan & utang*\n• split 180rb sama budi, ani buat bakso\n• split 180rb ber-4\n• piutang / utang",
-            "*🔔 Rekap & pengingat*\n• rekap (rekap minggu lalu)\n• nyalakan rekap / peringatan / pengingat\n• stop rekap / peringatan / pengingat / notif",
+            "*🔔 Rekap & pengingat*\n• rekap (rekap minggu lalu)\n• nyalakan rekap / peringatan / pengingat / email\n• stop rekap / peringatan / pengingat / email / notif\n• Transaksi dari email dikirim ke sini, balas *1* simpan atau *2* abaikan",
             "*✅ Dicek dulu sebelum disimpan*\nTiap transaksi aku tunjukin dulu. Balas *1* buat simpan atau *2* buat batal, aku tunggu 30 menit. Ada yang salah? Batalin aja, terus kirim ulang.\nTypo dikit di pemasukan atau pengeluaran biasanya masih aku pahami. Kalau transfer, tulis nama dompetnya persis ya.",
             "*💡 Tips*\n• [nama kategori] = nama persis dari perintah *kategori*\n• Tanggal: *tanggal: hari ini*, *tanggal: kemarin*, *tanggal: 24-11-2026*, atau *tanggal: 2026-11-24*. Kalau nggak ditulis, aku pakai hari ini.\n• Nominal: *50rb*, *50k*, *50000*, atau *1,5jt*");
     }

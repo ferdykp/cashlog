@@ -49,6 +49,7 @@ class GmailSyncService
 
         try {
             $this->syncLocked($connection->fresh() ?? $connection);
+            app(\App\Services\WhatsApp\EmailImportWhatsAppService::class)->notifyNext($connection->user);
         } finally {
             $lock->release();
         }

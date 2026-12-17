@@ -41,6 +41,7 @@ class WhatsAppMessageProcessor
         private GeminiParser $aiParser,
         private TransactionService $transactions,
         private WhatsAppCommandService $commands,
+        private EmailImportWhatsAppService $emailImports,
     ) {}
 
     /**
@@ -156,11 +157,12 @@ class WhatsAppMessageProcessor
             );
         }
 
-        if (in_array(
-            $command,
-            [...self::CONFIRM, ...self::CANCEL],
-            true
-        )) {
+        $isAnswer = in_array($command, [...self::CONFIRM, ...self::CANCEL], true);
+        if ($isAnswer && $import = $this->emailImports->head($user)) {
+            return $this->emailImports->answer($user, $import, in_array($command, self::CONFIRM, true));
+        }
+
+        if ($isAnswer) {
             return WhatsAppMessageFormat::message('Nggak ada yang perlu dikonfirmasi', 'Lagi nggak ada transaksi yang nunggu jawabanmu. Kalau tadi udah lewat 30 menit, kirim ulang aja transaksinya.', 'Misalnya *makan 35rb gopay*. Contoh lain ada di *bantuan*.');
         }
 
