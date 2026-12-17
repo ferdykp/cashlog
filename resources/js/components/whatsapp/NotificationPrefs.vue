@@ -1,5 +1,5 @@
 <script setup>
-// Pesan WA otomatis, semuanya opt-in.
+// Pesan WA otomatis; konfirmasi email aktif secara default, sisanya opt-in.
 import { ref, watch } from "vue";
 import api from "@/lib/axios";
 import { useNotificationStore } from "@/stores/notification";
@@ -16,6 +16,7 @@ watch(
             weekly_recap_enabled: Boolean(value?.weekly_recap_enabled),
             budget_alerts_enabled: Boolean(value?.budget_alerts_enabled),
             due_reminders_enabled: Boolean(value?.due_reminders_enabled),
+            email_imports_enabled: Boolean(value?.email_imports_enabled),
         };
     },
     { immediate: true },
@@ -25,6 +26,7 @@ const options = [
     { key: "weekly_recap_enabled", title: "Rekap mingguan", detail: "Tiap Senin pagi: keluar-masuk minggu lalu, kategori paling boros, tagihan minggu ini." },
     { key: "budget_alerts_enabled", title: "Peringatan anggaran", detail: "Kabarin pas anggaran kepakai 80% dan pas jebol. Sekali aja per anggaran per bulan." },
     { key: "due_reminders_enabled", title: "Pengingat jatuh tempo", detail: "Sehari sebelumnya untuk tagihan dan utang-piutang yang punya tanggal." },
+    { key: "email_imports_enabled", title: "Konfirmasi transaksi email", detail: "Transaksi dari email bank dikirim ke sini, tinggal balas 1 buat simpan atau 2 buat abaikan." },
 ];
 
 async function toggle(key) {
@@ -47,7 +49,7 @@ async function toggle(key) {
     <section class="card wa-prefs" aria-labelledby="wa-prefs-title">
         <div class="card-head">
             <h2 id="wa-prefs-title" class="card-title">Pesan otomatis</h2>
-            <span class="card-sub">Mati semua sampai kamu nyalain</span>
+            <span class="card-sub">Rekap, peringatan, dan pengingat mati sampai kamu nyalain</span>
         </div>
         <ul class="list">
             <li v-for="option in options" :key="option.key" class="list-row">
@@ -58,7 +60,7 @@ async function toggle(key) {
                 <button type="button" role="switch" class="wa-switch" :aria-checked="prefs[option.key]" :aria-label="option.title" :disabled="saving === option.key" @click="toggle(option.key)"><i /></button>
             </li>
         </ul>
-        <p class="mt-3 text-xs text-faint">Bisa juga dari chat: ketik <b>stop rekap</b>, <b>stop peringatan</b>, atau <b>stop notif</b>.</p>
+        <p class="mt-3 text-xs text-faint">Bisa juga dari chat: ketik <b>stop rekap</b>, <b>stop peringatan</b>, <b>stop email</b>, atau <b>stop notif</b>.</p>
     </section>
 </template>
 

@@ -22,6 +22,7 @@ class WhatsAppIntegrationController extends Controller
             'weekly_recap_enabled' => (bool) $c->weekly_recap_enabled,
             'budget_alerts_enabled' => (bool) $c->budget_alerts_enabled,
             'due_reminders_enabled' => (bool) $c->due_reminders_enabled,
+            'email_imports_enabled' => (bool) $c->email_imports_enabled,
         ] : ['connected' => false]]);
     }
 
@@ -31,6 +32,7 @@ class WhatsAppIntegrationController extends Controller
             'weekly_recap_enabled' => ['sometimes', 'boolean'],
             'budget_alerts_enabled' => ['sometimes', 'boolean'],
             'due_reminders_enabled' => ['sometimes', 'boolean'],
+            'email_imports_enabled' => ['sometimes', 'boolean'],
         ]);
         $c = WhatsAppConnection::where('user_id', $r->user()->id)->where('status', 'connected')->first();
         abort_unless($c, 409, 'Sambungkan WhatsApp dulu ya.');
